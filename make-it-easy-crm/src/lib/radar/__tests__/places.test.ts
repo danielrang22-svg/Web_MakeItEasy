@@ -87,3 +87,22 @@ test("sin coordenadas exige nombre muy parecido", () => {
   ]);
   assert.equal(bad.status, "none");
 });
+
+test("caso real: razón social larga de Google a 8 m", () => {
+  const match = pickBestMatch(
+    { name: "Dentales Estudio", lat: 4.6333251, lng: -74.0664938 },
+    [
+      place({
+        placeId: "ChIJRzkeB2-bP44RK9U1TD1jfFs",
+        name: "DENTALES ESTUDIO TATIANA SIMANCA ROA KOMET BRASSELER",
+        address: "Cl. 46 # 13 - 26, Bogotá, Colombia",
+        phone: "+573103229348",
+        lat: 4.6333953,
+        lng: -74.0665133,
+      }),
+    ]
+  );
+  assert.equal(match.status, "matched");
+  assert.equal(match.place?.phone, "+573103229348");
+  assert.ok(match.nameScore >= 0.6);
+});

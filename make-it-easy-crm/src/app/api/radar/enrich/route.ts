@@ -15,7 +15,7 @@ export const maxDuration = 120;
 
 const MAX_PER_CALL = 20;
 const CACHE_DAYS = 90;
-const REQUEST_BUDGET = 1 + PLACES_MATCH.maxCandidates;
+const REQUEST_BUDGET = 2 + PLACES_MATCH.maxCandidates;
 
 interface EnrichBody {
   businessIds?: unknown;
