@@ -160,10 +160,18 @@ export async function POST(request: NextRequest) {
     const existing = ids.length
       ? await prisma.radarBusiness.findMany({
           where: { externalId: { in: ids } },
-          select: { externalId: true },
+          select: {
+            externalId: true,
+            phone: true,
+            phoneSource: true,
+            website: true,
+            googleRating: true,
+            googleReviews: true,
+          },
         })
       : [];
     const existingSet = new Set(existing.map((e) => e.externalId));
+    const storedById = new Map(existing.map((row) => [row.externalId, row]));
 
     const missing = trimmed.filter((b) => !existingSet.has(b.id));
     if (missing.length > 0) {
@@ -187,8 +195,8 @@ export async function POST(request: NextRequest) {
               name: b.name.slice(0, 240),
               category: b.category.slice(0, 160),
               address: b.address.slice(0, 300),
-              phone: b.phone.slice(0, 60),
-              website: b.website.slice(0, 500),
+              phone: b.phone ? b.phone.slice(0, 60) : undefined,
+              website: b.website ? b.website.slice(0, 500) : undefined,
               websiteKind: b.websiteKind,
               score: b.score,
               payload: JSON.stringify(b),
@@ -227,6 +235,11 @@ export async function POST(request: NextRequest) {
           isNew: !existingSet.has(b.id),
           saved: savedSet.has(b.id),
           audited: auditSet.has(b.id),
+          phone: storedById.get(b.id)?.phone || b.phone,
+          phoneSource: (storedById.get(b.id)?.phoneSource || "") as RadarBusiness["phoneSource"],
+          website: storedById.get(b.id)?.website || b.website,
+          googleRating: storedById.get(b.id)?.googleRating ?? null,
+          googleReviews: storedById.get(b.id)?.googleReviews ?? 0,
         },
         scans.get(b.id)
       )

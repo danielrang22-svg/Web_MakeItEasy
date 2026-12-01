@@ -410,6 +410,14 @@ model RadarUsage {
   @@map("radar_usage")
 }
 
+model RadarUsageDay {
+  day         String   @id // "2026-12-01" (hora Colombia)
+  placesCalls Int      @default(0)
+  updatedAt   DateTime @updatedAt
+
+  @@map("radar_usage_day")
+}
+
 model Gasto {
   id         String   @id @default(uuid())
   concepto   String // Ej: "Suscripción n8n", "Pago Freelancer"
@@ -601,6 +609,12 @@ model RadarBusiness {
   whatsappEvidence   String    @default("[]")
   whatsappNumber     String    @default("")
   whatsappCheckedAt  DateTime?
+  phoneSource        String    @default("")
+  googlePlaceId      String    @default("")
+  googleRating       Float?
+  googleReviews      Int       @default(0)
+  googleMatchStatus  String    @default("")
+  googleMatchedAt    DateTime?
 
   @@index([category])
   @@index([lastSeenAt])

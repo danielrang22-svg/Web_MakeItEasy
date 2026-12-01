@@ -15,6 +15,7 @@ import {
   Phone,
   ScanSearch,
   Search,
+  Sparkles,
   User,
   Users,
 } from "lucide-react";
@@ -31,6 +32,22 @@ import type { RadarBusiness, RadarSearchResult, SiteScan, ZoneSuggestion } from 
 
 const PAGE_SIZE = 20;
 const SCAN_CHUNK = 10;
+const ENRICH_CHUNK = 10;
+const ENRICH_MAX = 30;
+
+interface EnrichResultItem {
+  businessId: string;
+  status: "matched" | "ambiguous" | "none" | "error" | "cached" | "skipped";
+  phone: string;
+  phoneSource: string;
+  website: string;
+  rating: number | null;
+  reviews: number;
+  placeId: string;
+  distanceM: number | null;
+  nameScore: number;
+  error?: string;
+}
 
 type RadarObjective = "ambos" | "sin_web" | "web_deficiente";
 type RadarWhatsAppFilter = "any" | "sin_agente" | "manual" | "automation" | "unknown";
@@ -66,6 +83,9 @@ function RadarPageContent() {
   const [scanning, setScanning] = useState(false);
   const [scanProgress, setScanProgress] = useState<{ done: number; total: number } | null>(null);
   const [scanError, setScanError] = useState("");
+  const [enriching, setEnriching] = useState(false);
+  const [enrichProgress, setEnrichProgress] = useState<{ done: number; total: number } | null>(null);
+  const [enrichError, setEnrichError] = useState("");
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -246,6 +266,81 @@ function RadarPageContent() {
     router.push(`/radar/negocio?id=${encodeURIComponent(b.id)}`);
   }
 
+  function applyEnrichment(b: RadarBusiness, item: EnrichResultItem): RadarBusiness {
+    if (!item || !item.phone) return b;
+    return {
+      ...b,
+      phone: item.phone,
+      phoneSource: (item.phoneSource || b.phoneSource) as RadarBusiness["phoneSource"],
+      website: item.website || b.website,
+      websiteKind: item.website && b.websiteKind === "none" ? "own" : b.websiteKind,
+      googleRating: item.rating ?? b.googleRating,
+      googleReviews: item.reviews || b.googleReviews,
+      googlePlaceId: item.placeId || b.googlePlaceId,
+      googleMatchStatus:
+        item.status === "cached" || item.status === "skipped" ? b.googleMatchStatus : item.status,
+    };
+  }
+
+  async function runEnrich() {
+    const items = result?.businesses ?? [];
+    const pending = items.filter((b) => !b.phone).slice(0, ENRICH_MAX);
+    if (pending.length === 0) {
+      setToast({ message: "Todos los negocios visibles ya tienen teléfono.", type: "info" });
+      return;
+    }
+
+    setEnriching(true);
+    setEnrichError("");
+    setEnrichProgress({ done: 0, total: pending.length });
+    try {
+      const collected: Record<string, EnrichResultItem> = {};
+      let done = 0;
+      for (let i = 0; i < pending.length; i += ENRICH_CHUNK) {
+        const chunk = pending.slice(i, i + ENRICH_CHUNK).map((b) => b.id);
+        const res = await fetch("/api/radar/enrich", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ businessIds: chunk }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "No se pudieron traer los teléfonos");
+        Object.assign(collected, (data.results ?? {}) as Record<string, EnrichResultItem>);
+        done += chunk.length;
+        setEnrichProgress({ done, total: pending.length });
+        setResult((prev) =>
+          prev
+            ? {
+                ...prev,
+                businesses: prev.businesses.map((b) =>
+                  collected[b.id] ? applyEnrichment(b, collected[b.id]) : b
+                ),
+              }
+            : prev
+        );
+      }
+
+      const list = Object.values(collected);
+      const found = list.filter((item) => item.phoneSource === "google" && item.phone).length;
+      const ambiguous = list.filter((item) => item.status === "ambiguous").length;
+      const empty = list.filter((item) => !item.phone).length;
+      setToast({
+        message:
+          found > 0
+            ? `${found} teléfono(s) traídos de Google${ambiguous ? ` · ${ambiguous} con match dudoso` : ""}${empty ? ` · ${empty} sin teléfono` : ""}.`
+            : ambiguous > 0
+              ? `${ambiguous} negocio(s) con match dudoso: confírmalos en Google Maps.`
+              : "Google no tiene teléfono para esos negocios.",
+        type: found > 0 ? "success" : "info",
+      });
+    } catch (err) {
+      setEnrichError(err instanceof Error ? err.message : "Error consultando Google Places");
+    } finally {
+      setEnriching(false);
+      setEnrichProgress(null);
+    }
+  }
+
   const filtered = useMemo(() => {
     const items = result?.businesses ?? [];
     return items
@@ -280,6 +375,8 @@ function RadarPageContent() {
       ).length,
     [filtered]
   );
+
+  const missingPhones = useMemo(() => filtered.filter((b) => !b.phone).length, [filtered]);
 
   const shown = filtered.slice(0, visible);
 
@@ -556,6 +653,20 @@ function RadarPageContent() {
           </label>
           {filtered.length > 0 && (
             <div className="ml-auto flex items-center gap-3">
+              {missingPhones > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void runEnrich()}
+                  disabled={enriching}
+                  title="Consulta Google Places para los negocios sin teléfono (máx. 30 por clic)"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/40 text-xs font-bold hover:bg-emerald-500/25 disabled:opacity-50"
+                >
+                  {enriching ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
+                  {enriching && enrichProgress
+                    ? `Buscando ${enrichProgress.done}/${enrichProgress.total}`
+                    : `Traer teléfonos (${missingPhones})`}
+                </button>
+              )}
               {pendingSites > 0 && (
                 <button
                   type="button"
@@ -606,6 +717,22 @@ function RadarPageContent() {
           </div>
           <button
             onClick={() => void runSiteScan()}
+            className="shrink-0 px-2.5 py-1.5 rounded-lg ring-1 ring-red-500/40 font-semibold hover:bg-red-500/10"
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
+
+      {enrichError && (
+        <div className="mt-4 flex items-start gap-3 p-3 rounded-xl bg-red-500/10 ring-1 ring-red-500/30 text-xs text-red-300">
+          <AlertCircle size={15} className="shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <strong className="block">No se pudieron traer los teléfonos</strong>
+            <span>{enrichError}</span>
+          </div>
+          <button
+            onClick={() => void runEnrich()}
             className="shrink-0 px-2.5 py-1.5 rounded-lg ring-1 ring-red-500/40 font-semibold hover:bg-red-500/10"
           >
             Reintentar
@@ -774,6 +901,30 @@ function RadarPageContent() {
                             <a href={`tel:${b.phone}`} className="text-xs text-cyan-400 flex items-center gap-1">
                               <Phone size={12} /> {b.phone}
                             </a>
+                          )}
+                          {b.phone && b.phoneSource && (
+                            <span
+                              className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ring-1 ${
+                                b.phoneSource === "google"
+                                  ? "bg-emerald-500/10 text-emerald-300 ring-emerald-500/30"
+                                  : b.phoneSource === "web"
+                                    ? "bg-cyan-500/10 text-cyan-300 ring-cyan-500/30"
+                                    : b.phoneSource === "manual"
+                                      ? "bg-amber-500/10 text-amber-300 ring-amber-500/30"
+                                      : "bg-muted text-muted-foreground ring-border"
+                              }`}
+                              title={
+                                b.phoneSource === "google"
+                                  ? "Teléfono tomado de Google Places"
+                                  : b.phoneSource === "web"
+                                    ? "Teléfono tomado de la web del negocio"
+                                    : b.phoneSource === "manual"
+                                      ? "Teléfono cargado a mano"
+                                      : "Teléfono de OpenStreetMap"
+                              }
+                            >
+                              {b.phoneSource === "google" ? "Google" : b.phoneSource === "web" ? "Web" : b.phoneSource === "manual" ? "Manual" : "OSM"}
+                            </span>
                           )}
                           {b.email && (
                             <a href={`mailto:${b.email}`} className="text-xs text-cyan-400 flex items-center gap-1 max-w-[220px] truncate">
