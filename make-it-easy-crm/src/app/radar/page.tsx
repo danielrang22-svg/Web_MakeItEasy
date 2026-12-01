@@ -28,7 +28,15 @@ import { scoreClasses } from "@/lib/radar/score";
 import { applyScanSummary, isDeficientQuality, qualityClasses, qualityLabel } from "@/lib/radar/siteQuality";
 import { RADAR_RADIUS_OPTIONS } from "@/lib/radar/radius";
 import { whatsappKindClasses, whatsappKindLabel } from "@/lib/radar/whatsapp";
-import type { RadarBusiness, RadarSearchResult, SiteScan, ZoneSuggestion } from "@/lib/radar/types";
+import type { RadarBusiness, RadarLead, RadarSearchResult, SiteScan, ZoneSuggestion } from "@/lib/radar/types";
+import QuotaBanner, { type PlacesUsage } from "@/components/radar/QuotaBanner";
+import {
+  PROSPECT_HEADERS,
+  buildProspectRows,
+  downloadCsv,
+  downloadXlsx,
+  prospectFilename,
+} from "@/lib/radar/prospect";
 
 const PAGE_SIZE = 20;
 const SCAN_CHUNK = 10;
@@ -60,6 +68,7 @@ interface RadarUsageInfo {
     dailySearches: number;
     dailyExhaustive: number;
     dailySiteScans: number;
+    dailyPlaceLookups?: number;
     maxResults: number;
   };
   resetsAt: string;
@@ -86,6 +95,8 @@ function RadarPageContent() {
   const [enriching, setEnriching] = useState(false);
   const [enrichProgress, setEnrichProgress] = useState<{ done: number; total: number } | null>(null);
   const [enrichError, setEnrichError] = useState("");
+  const [placesUsage, setPlacesUsage] = useState<PlacesUsage | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -117,6 +128,18 @@ function RadarPageContent() {
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (alive && data?.usage) setUsage(data.usage);
+      })
+      .catch(() => undefined);
+    fetch("/api/radar/enrich")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (alive && data?.usage) {
+          setPlacesUsage({
+            used: Number(data.usage.used ?? 0),
+            limit: Number(data.usage.limit ?? 200),
+            remaining: Number(data.usage.remaining ?? 0),
+          });
+        }
       })
       .catch(() => undefined);
     return () => {
@@ -185,7 +208,17 @@ function RadarPageContent() {
       });
       const data = await res.json();
       if (data?.usage) setUsage(data.usage);
-      if (!res.ok) throw new Error(data.error || "No se pudo completar la búsqueda");
+      if (!res.ok) {
+        if (res.status === 429) {
+          setUsage((prev) =>
+            data?.usage ? { ...(prev ?? ({} as RadarUsageInfo)), ...(data.usage as RadarUsageInfo) } : prev
+          );
+          throw new Error(
+            `${data.error || "Límite diario alcanzado"} Revisa la cuenta atrás en la barra de cuotas.`
+          );
+        }
+        throw new Error(data.error || "No se pudo completar la búsqueda");
+      }
       setResult(data as RadarSearchResult);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error buscando negocios");
@@ -467,9 +500,52 @@ function RadarPageContent() {
     URL.revokeObjectURL(url);
   }
 
+  async function exportProspect(kind: "csv" | "xlsx") {
+    if (filtered.length === 0) return;
+    setExporting(true);
+    try {
+      let leads: RadarLead[] = [];
+      try {
+        const res = await fetch("/api/radar/leads");
+        if (res.ok) {
+          const data = await res.json();
+          leads = (data.leads ?? []) as RadarLead[];
+        }
+      } catch {
+        leads = [];
+      }
+      const byId = new Map(leads.map((lead) => [lead.businessId, lead]));
+      const rows = buildProspectRows(
+        filtered.map((business) => ({
+          business,
+          lead: byId.get(business.id) ?? null,
+          zone: result?.zone.displayName,
+        }))
+      );
+      const filename = prospectFilename(result?.zone.displayName ?? "busqueda", kind);
+      if (kind === "csv") {
+        downloadCsv(filename, PROSPECT_HEADERS, rows);
+      } else {
+        await downloadXlsx(filename, PROSPECT_HEADERS, rows);
+      }
+      setToast({
+        message: `Lista exportada (${rows.length}) · gratis, no consume cuota.`,
+        type: "success",
+      });
+    } catch (err) {
+      setToast({
+        message: err instanceof Error ? err.message : "No se pudo exportar la lista",
+        type: "error",
+      });
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <div className="px-4 md:px-6 pb-32">
       <div className="mt-4"><RadarNav /></div>
+      <QuotaBanner usage={usage} places={placesUsage} />
 
       <div className="mt-4 mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -553,7 +629,12 @@ function RadarPageContent() {
           <div className="md:col-span-3 flex items-end">
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || Boolean(usage && usage.used >= usage.limits.dailySearches)}
+              title={
+                usage && usage.used >= usage.limits.dailySearches
+                  ? "Límite diario de búsquedas alcanzado; se reinicia a las 00:00 (hora Colombia)"
+                  : undefined
+              }
               className="w-full py-2.5 px-4 rounded-xl bg-cyan-500 text-slate-950 font-bold text-sm hover:bg-cyan-400 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {loading ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}
@@ -680,13 +761,35 @@ function RadarPageContent() {
                     : `Analizar webs (${pendingSites})`}
                 </button>
               )}
-              <button
-                type="button"
-                onClick={exportCsv}
-                className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
-              >
-                <Download size={13} /> Exportar CSV
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void exportProspect("csv")}
+                  disabled={exporting}
+                  title="Lista de prospección con las columnas de tu hoja · gratis, no consume cuota"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/40 text-xs font-bold hover:bg-emerald-500/25 disabled:opacity-50"
+                >
+                  {exporting ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />}
+                  Lista CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void exportProspect("xlsx")}
+                  disabled={exporting}
+                  title="Excel listo para Google Sheets · gratis, no consume cuota"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-muted text-xs font-bold ring-1 ring-border hover:bg-muted/70 disabled:opacity-50"
+                >
+                  <Download size={13} /> XLSX
+                </button>
+                <button
+                  type="button"
+                  onClick={exportCsv}
+                  className="text-[11px] font-semibold text-muted-foreground hover:text-foreground"
+                  title="Volcado completo con web, email y puntuación"
+                >
+                  CSV completo
+                </button>
+              </div>
             </div>
           )}
         </div>

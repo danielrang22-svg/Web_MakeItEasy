@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { verifyAuthRole } from "@/lib/auth";
 import { sanitize } from "@/lib/validate";
 import { isRadarLeadStatus } from "@/lib/radar/statuses";
+import { ensureLeadCodes, planLeadCodes } from "@/lib/radar/leadCode";
 import type {
   EmailStatus,
   RadarBusiness,
@@ -21,6 +22,10 @@ interface RadarLeadRow {
   nextActionAt: Date | null;
   whatsappVerified: string;
   whatsappNotes: string;
+  code: string;
+  nextAction: string;
+  lastContactAt: Date | null;
+  linearIssue: string;
   business: string;
   fechaCreacion: Date;
   fechaActualizacion: Date;
@@ -50,6 +55,11 @@ function serializeLead(row: RadarLeadRow): RadarLead | null {
     nextActionAt: row.nextActionAt ? row.nextActionAt.toISOString() : null,
     whatsappVerified: row.whatsappVerified as RadarLead["whatsappVerified"],
     whatsappNotes: row.whatsappNotes,
+    ownerName: row.ownerName,
+    code: row.code,
+    nextAction: row.nextAction,
+    lastContactAt: row.lastContactAt ? row.lastContactAt.toISOString() : null,
+    linearIssue: row.linearIssue,
     createdAt: row.fechaCreacion.toISOString(),
     updatedAt: row.fechaActualizacion.toISOString(),
     business,
@@ -135,6 +145,7 @@ async function attachScans(leads: RadarLead[]): Promise<RadarLead[]> {
 }
 
 async function listLeads(ownerEmail: string): Promise<RadarLead[]> {
+  await ensureLeadCodes(ownerEmail).catch(() => undefined);
   const rows = await prisma.radarLead.findMany({
     where: { ownerEmail },
     orderBy: { fechaActualizacion: "desc" },
@@ -195,6 +206,27 @@ export async function POST(request: NextRequest) {
       prepared.push({ businessId: business.id, business: serialized });
     }
 
+    const existing = await prisma.radarLead.findMany({
+      where: { ownerEmail: auth.email, businessId: { in: prepared.map((item) => item.businessId) } },
+      select: { businessId: true },
+    });
+    const existingSet = new Set(existing.map((row) => row.businessId));
+    const codePlan = await planLeadCodes(
+      auth.email,
+      prepared
+        .filter((item) => !existingSet.has(item.businessId))
+        .map((item) => {
+          let address = "";
+          try {
+            const parsed = JSON.parse(item.business) as { address?: string };
+            address = typeof parsed.address === "string" ? parsed.address : "";
+          } catch {
+            address = "";
+          }
+          return { businessId: item.businessId, address };
+        })
+    );
+
     await prisma.$transaction(
       prepared.map((item) =>
         prisma.radarLead.upsert({
@@ -208,6 +240,7 @@ export async function POST(request: NextRequest) {
             businessId: item.businessId,
             ownerEmail: auth.email,
             ownerName: auth.nombre || "",
+            code: codePlan.get(item.businessId) ?? "",
             business: item.business,
           },
           update: {
@@ -243,6 +276,9 @@ export async function PATCH(request: NextRequest) {
       whatsappVerified?: string;
       whatsappNotes?: string;
       whatsappVerifiedAt?: Date | null;
+      nextAction?: string;
+      lastContactAt?: Date | null;
+      linearIssue?: string;
     } = {};
 
     if (body?.status !== undefined) {
@@ -285,6 +321,32 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ error: "Notas de WhatsApp no válidas" }, { status: 400 });
       }
       data.whatsappNotes = sanitize(body.whatsappNotes).slice(0, MAX_NOTES);
+    }
+
+    if (body?.nextAction !== undefined) {
+      if (typeof body.nextAction !== "string") {
+        return NextResponse.json({ error: "Acción no válida" }, { status: 400 });
+      }
+      data.nextAction = sanitize(body.nextAction).slice(0, 300);
+    }
+
+    if (body?.lastContactAt !== undefined) {
+      if (body.lastContactAt === null || body.lastContactAt === "") {
+        data.lastContactAt = null;
+      } else {
+        const date = new Date(String(body.lastContactAt));
+        if (Number.isNaN(date.getTime())) {
+          return NextResponse.json({ error: "Fecha de contacto no válida" }, { status: 400 });
+        }
+        data.lastContactAt = date;
+      }
+    }
+
+    if (body?.linearIssue !== undefined) {
+      if (typeof body.linearIssue !== "string") {
+        return NextResponse.json({ error: "Issue no válido" }, { status: 400 });
+      }
+      data.linearIssue = sanitize(body.linearIssue).slice(0, 120);
     }
 
     if (Object.keys(data).length === 0) {

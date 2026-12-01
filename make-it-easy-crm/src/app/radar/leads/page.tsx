@@ -10,6 +10,13 @@ import { scoreClasses } from "@/lib/radar/score";
 import { isDeficientQuality, qualityClasses, qualityLabel } from "@/lib/radar/siteQuality";
 import { whatsappKindClasses, whatsappKindLabel } from "@/lib/radar/whatsapp";
 import type { RadarLead, RadarLeadStatus } from "@/lib/radar/types";
+import {
+  PROSPECT_HEADERS,
+  buildProspectRows,
+  downloadCsv,
+  downloadXlsx,
+  prospectFilename,
+} from "@/lib/radar/prospect";
 export default function RadarLeadsPage() {
   const router = useRouter();
   const [leads, setLeads] = useState<RadarLead[]>([]);
@@ -234,6 +241,24 @@ export default function RadarLeadsPage() {
     URL.revokeObjectURL(url);
   }
 
+  async function exportProspect(kind: "csv" | "xlsx") {
+    if (filtered.length === 0) return;
+    try {
+      const rows = buildProspectRows(
+        filtered.map((lead) => ({ business: lead.business, lead }))
+      );
+      const filename = prospectFilename("mis-leads", kind);
+      if (kind === "csv") {
+        downloadCsv(filename, PROSPECT_HEADERS, rows);
+      } else {
+        await downloadXlsx(filename, PROSPECT_HEADERS, rows);
+      }
+      setToast(`Lista exportada (${rows.length}) · gratis, no consume cuota`);
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "No se pudo exportar la lista");
+    }
+  }
+
   return (
     <div className="px-4 md:px-6 pb-32">
       <div className="mt-4"><RadarNav /></div>
@@ -254,8 +279,22 @@ export default function RadarLeadsPage() {
               ? `Analizando ${rescanProgress.done}/${rescanProgress.total}`
               : "Reanalizar webs"}
           </button>
-          <button onClick={exportCsv} className="px-3 py-1.5 rounded-lg bg-muted text-xs font-semibold hover:bg-muted/70 flex items-center gap-1">
-            <Download size={13} /> CSV
+          <button
+            onClick={() => void exportProspect("csv")}
+            className="px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/40 text-xs font-bold hover:bg-emerald-500/25 flex items-center gap-1"
+            title="Lista de prospección con las columnas de tu hoja · gratis, no consume cuota"
+          >
+            <Download size={13} /> Lista CSV
+          </button>
+          <button
+            onClick={() => void exportProspect("xlsx")}
+            className="px-3 py-1.5 rounded-lg bg-muted text-xs font-bold ring-1 ring-border hover:bg-muted/70 flex items-center gap-1"
+            title="Excel listo para Google Sheets · gratis, no consume cuota"
+          >
+            <Download size={13} /> XLSX
+          </button>
+          <button onClick={exportCsv} className="px-3 py-1.5 rounded-lg bg-muted text-xs font-semibold hover:bg-muted/70 flex items-center gap-1" title="Volcado completo con notas y WhatsApp">
+            <Download size={13} /> CSV completo
           </button>
         </div>
       </div>
