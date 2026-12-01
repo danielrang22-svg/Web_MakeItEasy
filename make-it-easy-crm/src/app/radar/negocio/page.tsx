@@ -82,6 +82,9 @@ function BusinessContent() {
   const [notes, setNotes] = useState("");
   const [status, setStatus] = useState<RadarLeadStatus>("NUEVO");
   const [nextAction, setNextAction] = useState("");
+  const [nextActionText, setNextActionText] = useState("");
+  const [lastContact, setLastContact] = useState("");
+  const [linearIssue, setLinearIssue] = useState("");
   const [copied, setCopied] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
@@ -119,6 +122,9 @@ function BusinessContent() {
         setNotes(lead.notes);
         setStatus(lead.status);
         setNextAction(lead.nextActionAt ? lead.nextActionAt.slice(0, 10) : "");
+        setNextActionText(lead.nextAction || "");
+        setLastContact(lead.lastContactAt ? lead.lastContactAt.slice(0, 10) : "");
+        setLinearIssue(lead.linearIssue || "");
         setWhatsappVerified((lead.whatsappVerified as WhatsAppVerification) || "");
         setWhatsappNotes(lead.whatsappNotes || "");
         setIsSaved(true);
@@ -386,6 +392,9 @@ function BusinessContent() {
         status,
         notes,
         nextActionAt: nextAction ? new Date(nextAction).toISOString() : null,
+        nextAction: nextActionText,
+        lastContactAt: lastContact ? new Date(lastContact).toISOString() : null,
+        linearIssue,
         whatsappVerified,
         whatsappNotes,
       });
@@ -1171,6 +1180,24 @@ function BusinessContent() {
             </select>
             <label className="text-[10px] uppercase font-bold text-muted-foreground">Próxima acción</label>
             <input type="date" value={nextAction} onChange={(e) => setNextAction(e.target.value)} className="w-full mt-1 mb-3 px-2 py-2 bg-muted rounded-lg text-xs ring-1 ring-border outline-none" />
+            <label className="text-[10px] uppercase font-bold text-muted-foreground">Qué hacer</label>
+            <input
+              value={nextActionText}
+              onChange={(e) => setNextActionText(e.target.value)}
+              maxLength={200}
+              placeholder="Ej. Llamar y confirmar cobertura de domingos"
+              className="w-full mt-1 mb-3 px-2 py-2 bg-muted rounded-lg text-xs ring-1 ring-border outline-none"
+            />
+            <label className="text-[10px] uppercase font-bold text-muted-foreground">Último contacto</label>
+            <input type="date" value={lastContact} onChange={(e) => setLastContact(e.target.value)} className="w-full mt-1 mb-3 px-2 py-2 bg-muted rounded-lg text-xs ring-1 ring-border outline-none" />
+            <label className="text-[10px] uppercase font-bold text-muted-foreground">Linear issue</label>
+            <input
+              value={linearIssue}
+              onChange={(e) => setLinearIssue(e.target.value)}
+              maxLength={100}
+              placeholder="Ej. LIN-123 (opcional)"
+              className="w-full mt-1 mb-3 px-2 py-2 bg-muted rounded-lg text-xs ring-1 ring-border outline-none"
+            />
             <label className="text-[10px] uppercase font-bold text-muted-foreground">Notas</label>
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={5} className="w-full mt-1 mb-3 px-2 py-2 bg-muted rounded-lg text-xs ring-1 ring-border outline-none resize-none" placeholder="Qué le dijiste, cuándo volver a llamar…" />
             <button

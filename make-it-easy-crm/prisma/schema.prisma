@@ -555,12 +555,17 @@ model RadarLead {
   whatsappVerified   String    @default("")
   whatsappNotes      String    @default("")
   whatsappVerifiedAt DateTime?
+  code               String    @default("")
+  nextAction         String    @default("")
+  lastContactAt      DateTime?
+  linearIssue        String    @default("")
   business           String
   fechaCreacion      DateTime  @default(now())
   fechaActualizacion DateTime  @updatedAt
 
   @@unique([ownerEmail, businessId])
   @@index([ownerEmail])
+  @@index([ownerEmail, code])
   @@index([businessId])
   @@index([fechaActualizacion])
   @@map("radar_leads")

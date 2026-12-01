@@ -92,7 +92,17 @@ export interface RadarRepository {
   update(
     businessId: string,
     patch: Partial<
-      Pick<RadarLead, "status" | "notes" | "nextActionAt" | "whatsappVerified" | "whatsappNotes">
+      Pick<
+        RadarLead,
+        | "status"
+        | "notes"
+        | "nextActionAt"
+        | "whatsappVerified"
+        | "whatsappNotes"
+        | "nextAction"
+        | "lastContactAt"
+        | "linearIssue"
+      >
     >
   ): Promise<RadarLead[]>;
   remove(businessId: string): Promise<RadarLead[]>;

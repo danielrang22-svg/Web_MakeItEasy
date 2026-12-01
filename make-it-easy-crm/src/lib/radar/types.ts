@@ -200,6 +200,15 @@ export interface RadarLead {
   nextActionAt: string | null;
   whatsappVerified?: WhatsAppVerification;
   whatsappNotes?: string;
+  /** Nombre del vendedor dueño del lead */
+  ownerName: string;
+  /** Código estable de la lista de prospección: BOG-01, MED-02… */
+  code: string;
+  /** Qué hay que hacer en el próximo contacto */
+  nextAction: string;
+  lastContactAt: string | null;
+  /** Referencia al issue de Linear, si existe */
+  linearIssue: string;
   createdAt: string;
   updatedAt: string;
   business: RadarBusiness;
