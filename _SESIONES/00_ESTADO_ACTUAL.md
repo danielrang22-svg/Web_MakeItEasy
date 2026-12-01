@@ -1,5 +1,5 @@
 # Estado actual — Web_MakeItEasy
-Actualizado: 2026-11-18 21:15 | Sesión: 2026-11-17_1426_radar-web-deficiente.md
+Actualizado: 2026-12-01 17:59 | Sesión: 2026-12-01_1759_telefonos-google.md
 
 ## Objetivo del proyecto
 Sitio público de Make It Easy y CRM interno (leads, cotizaciones, proyectos y Radar de prospección).
@@ -36,17 +36,29 @@ Sitio público de Make It Easy y CRM interno (leads, cotizaciones, proyectos y R
 - [x] Producción tras #12/#13: `/login` 200; `/api/radar/search` y `/api/radar/zones` 401 sin sesión.
 - [x] Competencia en la ficha: top 5 del mismo nicho a 5 km con oportunidad, web y WhatsApp. PR #14, run `44403350130` verde.
 - [x] Producción tras #14: `/login` 200; `/api/radar/competitors` 401 sin sesión.
+- [x] Crear cotización desde cualquier ficha (sin depender de auditoría), reanálisis de webs en lote en Mis leads y fusión de datos de `radar_businesses` en los leads. PR #15, run `44410126532` verde.
+- [x] Auditoría ampliada con profundidad de contenido y formato de imágenes; lint global en 0 errores; `.gitignore` para backups y `.next-*`.
+- [x] Producción tras #15: `/login` 200; `/api/radar/leads`, `/api/radar/competitors` y `/api/cotizaciones` 401 sin sesión.
+- [x] Auditoría SEO ampliada con el marco de la skill `seo-audit`: schema en warn + Rich Results, hreflang self/x-default/códigos/estado, orden de encabezados, URL, mixed content, imágenes/srcset, anchor text, E-E-A-T, NAP/ciudad/GBP, redirecciones, enlaces roto, soft 404 y sitemap. PR #16, run `44418820386` verde.
+- [x] Auditoría real de `makeiteasycol.com`: 62 checks, 5.7 s, 96/100; tests 52/52; lint 0 errores.
+- [x] E-E-A-T en el análisis IA (experiencia, expertise, autoridad, confianza) con evidencia y bloque en ficha/imprimible; lectura por framework SEO en auditoría e informe. PR #17, run `44424128428` verde.
+- [x] Producción tras #17: `/login` 200; `/api/radar/analyze` y `/api/radar/audit` 401 sin sesión.
+- [x] **Radar reactivado (2026-12-01)**: `crm.makeiteasycol.com` devolvía 404 porque nginx apuntaba todo a `:3020` (CRM nuevo) y PM2 había perdido `mie-crm`. Ahora `/` y `/_next/static/` → `:3011` (Radar) y `/crm` → `:3020`. Verificado: `/login` 200, `/radar` 307, `/api/radar/*` 401, `/api/deploy` 401.
 
 ## En curso
+- [ ] Probar el Radar autenticado en `crm.makeiteasycol.com/radar` (Mazurén + Gimnasios).
+- [ ] Revisar `crm.atiende.makeiteasycol.com`: el contenedor corre con `basePath=/crm` y su raíz da 404.
 - [ ] Configurar `PAGESPEED_API_KEY` en el VPS (opcional, gratis).
-- [ ] Prueba funcional autenticada en producción (radio, ficha/Convertir en lead, WhatsApp) por el usuario, con Ctrl+F5.
+- [ ] Prueba funcional autenticada en producción (radio, ficha/Convertir en lead, WhatsApp, competencia, cotización) por el usuario, con Ctrl+F5.
+- [ ] Ejecutar «Reanalizar webs» en Mis leads para actualizar WhatsApp en leads antiguos.
 
 ## Siguiente paso
 1. Entrar a `crm.makeiteasycol.com` con Ctrl+F5.
 2. Buscar `Mazurén` + `Gimnasios`; probar radio 5 km y filtro WhatsApp «Sin agente».
 3. Abrir ficha, pulsar «Convertir en lead», analizar/reanalizar web y verificar WhatsApp manual.
 4. Configurar `PAGESPEED_API_KEY`.
-5. Siguiente fase: cotización desde ficha para negocios sin auditoría y Google Places/DataForSEO.
+5. Probar cotización y reanálisis en producción.
+6. Siguiente fase: Google Places/DataForSEO, enlaces roto/cadena de redirecciones y NullHub/n8n.
 
 ## Decisiones vigentes
 | Fecha | Decisión | Motivo |
@@ -59,9 +71,12 @@ Sitio público de Make It Easy y CRM interno (leads, cotizaciones, proyectos y R
 | 2026-11-18 | Ficha no crea lead hasta pulsar “Convertir en lead” | El usuario decide qué entra en Mis leads |
 | 2026-11-18 | WhatsApp: etiquetas probables + verificación manual | No hay API pública para saber si un negocio tiene bot |
 | 2026-11-18 | Cache de búsqueda v3 | Las filas v2 no traían WhatsApp desde etiquetas OSM |
+| 2026-11-18 | Schema ausente = warn, no fail | Evita falsos negativos si el CMS inyecta JSON-LD por JS |
+| 2026-11-18 | Auditoría con muestras de red (6 enlaces, 5 hreflang, 5 sitemap) | Añade evidencia real sin disparar el tiempo |
 | 2026-11-18 | Filtro WhatsApp en Buscar | Permite prospectar “sin agente” sin pasar por Mis leads |
+| 2026-11-18 | Impeccable solo como piloto project-scoped | Medir antes de adoptar; no contaminar los 11 agentes |
 | 2026-10-26 | `RADAR_COUNTRY` default `co` | El geocoder estaba fijado a España y "Bogotá" resolvía en Madrid |
-| 2026-10-26 | El workflow debe sincronizar `make-it-easy-crm/` | `deploy.sh` compila desde el webroot; excluirlo deja código viejo |
+| 2026-12-01 | Un dominio, dos apps: `/crm` → Atiende CRM (:3020) y resto → Radar (:3011) | Los `/_next/static` no se comparten entre builds; el Radar no puede vivir bajo `/crm` || 2026-10-26 | El workflow debe sincronizar `make-it-easy-crm/` | `deploy.sh` compila desde el webroot; excluirlo deja código viejo |
 | 2026-10-26 | PM2 en 3011 (standalone) | 3005 está ocupado por NullClaw |
 
 ## Bloqueos / riesgos
@@ -70,9 +85,18 @@ Sitio público de Make It Easy y CRM interno (leads, cotizaciones, proyectos y R
 - Sitios que bloquean bots quedan `unknown`; no se penalizan.
 - Falsos positivos del decisor en cargos genéricos (se filtra «arquitecto/diseñador/…»).
 - La detección de WhatsApp es probabilística: un agente del lado de Meta puede no dejar rastro; la verificación manual manda.
+- La auditoría SEO ahora hace muestras de red (enlaces/hreflang/sitemap); tarda ~5-6 s y los bloqueos se marcan `unknown`, no como fallo.
+- CWV (LCP/INP/CLS), backlinks y Search Console siguen pendientes de clave/acceso.
 - Algunos `@types` de `node_modules` están como placeholders de OneDrive y rompen `tsc` sin `--types node`.
 
 ## Entorno y comandos
 - Levantar: `npm run dev` (CRM) · `npx next dev -p 3012` para pruebas aisladas.
 - Tests/calidad: `npx eslint <archivos>` · `npx tsc --noEmit --types node`.
 - Deploy: push a `main` → GitHub Actions (rsync + webhook) → `scripts/deploy.sh` en el VPS.
+
+## Piloto Impeccable (en revisión)
+- [x] Instalado project-scoped, telemetría off, hooks solo en este proyecto.
+- [x] `PRODUCT.md` y `DESIGN.md` creados; precedencia en `AGENTS.md`.
+- [x] `detect`: 57 → 49 anti-patrones; 0 saltos de encabezado; CTA visible a 1440.
+- [x] `prefers-reduced-motion` ya no deja el titular oculto.
+- [ ] Revisión visual y decisión de adopción. **Sin commit ni push.**

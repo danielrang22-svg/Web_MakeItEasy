@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { normalizePhoneCO } from "./phone";
 import type {
   EmailCheck,
   SiteQuality,
@@ -165,6 +166,16 @@ export async function saveScan(businessId: string, userEmail: string, scan: Site
   const whatsapp = scan.whatsapp ?? UNKNOWN_WHATSAPP;
   const checkedAt = new Date(scan.scannedAt);
 
+  // El teléfono raspado de la web solo rellena huecos: nunca pisa OSM, Google ni manual.
+  const current = await prisma.radarBusiness.findUnique({
+    where: { externalId: businessId },
+    select: { phone: true, phoneSource: true },
+  });
+  const hasPhone = Boolean(current?.phone && current.phone.trim().length > 0);
+  const scrapedPhone = scan.phones.find((value) => value.trim().length > 0) ?? "";
+  const phone = hasPhone ? undefined : scrapedPhone ? normalizePhoneCO(scrapedPhone) : undefined;
+  const phoneSource = hasPhone ? undefined : phone ? "web" : undefined;
+
   await prisma.$transaction([
     prisma.radarSiteScan.create({
       data: {
@@ -197,6 +208,8 @@ export async function saveScan(businessId: string, userEmail: string, scan: Site
         contactName: scan.contactName ?? "",
         contactRole: scan.contactRole ?? "",
         enrichedAt: checkedAt,
+        phone,
+        phoneSource,
         whatsappKind: whatsapp.kind,
         whatsappProvider: whatsapp.provider ?? "",
         whatsappConfidence: whatsapp.confidence,

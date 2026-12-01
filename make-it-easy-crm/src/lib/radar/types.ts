@@ -1,5 +1,6 @@
 export type WebsiteKind = "own" | "social" | "directory" | "none";
 export type RadarSource = "osm" | "google";
+export type PhoneSource = "osm" | "web" | "google" | "manual";
 
 export type SiteQuality = "broken" | "bad" | "weak" | "good" | "unknown";
 export type SiteSignalStatus = "pass" | "warn" | "fail" | "na";
@@ -104,6 +105,13 @@ export interface RadarBusiness {
   whatsappEvidence?: string[];
   whatsappNumber?: string;
   whatsappCheckedAt?: string;
+  /** Origen del teléfono: OSM, web del negocio, Google Places o carga manual */
+  phoneSource?: PhoneSource | "";
+  googlePlaceId?: string;
+  googleRating?: number | null;
+  googleReviews?: number;
+  googleMatchStatus?: "matched" | "ambiguous" | "none" | "error" | "";
+  googleMatchedAt?: string;
 }
 
 export interface RadarZone {

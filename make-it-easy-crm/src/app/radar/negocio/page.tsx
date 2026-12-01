@@ -94,12 +94,17 @@ function BusinessContent() {
   const [loadingCompetitors, setLoadingCompetitors] = useState(false);
   const [competitorError, setCompetitorError] = useState("");
   const [quoting, setQuoting] = useState(false);
+  const [enriching, setEnriching] = useState(false);
+  const [phoneDraft, setPhoneDraft] = useState("");
+  const [savingPhone, setSavingPhone] = useState(false);
+  const [phoneNotice, setPhoneNotice] = useState("");
 
   useEffect(() => {
     if (!id) return;
     let alive = true;
     const snap = getBusinessSnapshot(id);
     setBusiness(snap);
+    setPhoneDraft(snap?.phone ?? "");
     const savedAnalysis = getAnalysis(id);
     if (savedAnalysis) setRecord(savedAnalysis);
     const settings = getSettings();
@@ -161,9 +166,80 @@ function BusinessContent() {
     );
   }
 
-  async function analyze() {
+  function patchBusiness(partial: Partial<RadarBusiness>) {
+    setBusiness((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, ...partial };
+      saveBusinessSnapshot(next);
+      return next;
+    });
+  }
+
+  async function enrichPhone() {
     if (!business) return;
-    setLoading(true);
+    setEnriching(true);
+    setPhoneNotice("");
+    try {
+      const res = await fetch("/api/radar/enrich", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ businessIds: [business.id] }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Google no respondió");
+      const item = (data.results ?? {})[business.id] as
+        | { status: string; phone: string; phoneSource: string; website: string; rating: number | null; reviews: number; placeId: string }
+        | undefined;
+      if (!item) throw new Error("Sin respuesta para este negocio");
+      if (item.phone) {
+        patchBusiness({
+          phone: item.phone,
+          phoneSource: (item.phoneSource || "google") as RadarBusiness["phoneSource"],
+          website: item.website || business.website,
+          googleRating: item.rating ?? business.googleRating,
+          googleReviews: item.reviews || business.googleReviews,
+          googlePlaceId: item.placeId || business.googlePlaceId,
+        });
+        setPhoneDraft(item.phone);
+        setPhoneNotice(`Teléfono encontrado en Google (${item.phone}).`);
+      } else if (item.status === "ambiguous") {
+        setPhoneNotice("Google devolvió varios negocios parecidos: confírmalo en Maps antes de usarlo.");
+      } else if (item.status === "none") {
+        setPhoneNotice("Google no tiene teléfono para este negocio.");
+      } else {
+        setPhoneNotice("No se pudo consultar Google. Inténtalo de nuevo en un momento.");
+      }
+    } catch (err) {
+      setPhoneNotice(err instanceof Error ? err.message : "Error consultando Google");
+    } finally {
+      setEnriching(false);
+    }
+  }
+
+  async function savePhone() {
+    if (!business) return;
+    setSavingPhone(true);
+    setPhoneNotice("");
+    try {
+      const res = await fetch("/api/radar/business", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ businessId: business.id, phone: phoneDraft.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "No se pudo guardar el teléfono");
+      patchBusiness({ phone: data.phone, phoneSource: (data.phoneSource || "") as RadarBusiness["phoneSource"] });
+      setPhoneDraft(data.phone || "");
+      setPhoneNotice(data.phone ? "Teléfono guardado a mano." : "Teléfono borrado.");
+    } catch (err) {
+      setPhoneNotice(err instanceof Error ? err.message : "Error guardando el teléfono");
+    } finally {
+      setSavingPhone(false);
+    }
+  }
+
+  async function analyze() {
+    if (!business) return;    setLoading(true);
     setError("");
     setNotice("");
 
@@ -534,13 +610,73 @@ function BusinessContent() {
                 <MapPin size={15} className="text-muted-foreground mt-0.5 shrink-0" />
                 <span className="text-muted-foreground">{business.address || "Sin dirección registrada"}</span>
               </div>
-              <div className="flex items-start gap-2">
+              <div className="flex items-start gap-2 sm:col-span-2">
                 <Phone size={15} className="text-muted-foreground mt-0.5 shrink-0" />
-                {business.phone ? (
-                  <a href={`tel:${business.phone}`} className="text-cyan-400 hover:underline">{business.phone}</a>
-                ) : (
-                  <span className="text-muted-foreground">Sin teléfono registrado</span>
-                )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {business.phone ? (
+                      <a href={`tel:${business.phone}`} className="text-cyan-400 hover:underline">{business.phone}</a>
+                    ) : (
+                      <span className="text-muted-foreground">Sin teléfono registrado</span>
+                    )}
+                    {business.phoneSource && (
+                      <span
+                        className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ring-1 ${
+                          business.phoneSource === "google"
+                            ? "bg-emerald-500/10 text-emerald-300 ring-emerald-500/30"
+                            : business.phoneSource === "web"
+                              ? "bg-cyan-500/10 text-cyan-300 ring-cyan-500/30"
+                              : business.phoneSource === "manual"
+                                ? "bg-amber-500/10 text-amber-300 ring-amber-500/30"
+                                : "bg-muted text-muted-foreground ring-border"
+                        }`}
+                      >
+                        {business.phoneSource === "google"
+                          ? "Google"
+                          : business.phoneSource === "web"
+                            ? "Web del negocio"
+                            : business.phoneSource === "manual"
+                              ? "Manual"
+                              : "OSM"}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 mt-2">
+                    <button
+                      type="button"
+                      onClick={() => void enrichPhone()}
+                      disabled={enriching}
+                      className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/40 text-[11px] font-bold hover:bg-emerald-500/25 disabled:opacity-40 flex items-center gap-1"
+                    >
+                      {enriching ? <Loader2 size={11} className="animate-spin" /> : <Sparkles size={11} />}
+                      {enriching ? "Buscando…" : "Buscar en Google"}
+                    </button>
+                    <input
+                      value={phoneDraft}
+                      onChange={(e) => setPhoneDraft(e.target.value)}
+                      placeholder="Teléfono manual"
+                      inputMode="tel"
+                      className="w-40 px-2 py-1 bg-muted rounded-lg ring-1 ring-border focus:ring-2 focus:ring-cyan-500 outline-none text-[11px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void savePhone()}
+                      disabled={savingPhone || phoneDraft.trim() === (business.phone || "")}
+                      className="px-2.5 py-1 rounded-lg bg-muted text-[11px] font-semibold hover:bg-muted/70 disabled:opacity-40"
+                    >
+                      {savingPhone ? "Guardando…" : "Guardar"}
+                    </button>
+                    <a
+                      href={business.mapsUrl}
+                      target="_blank"
+                      rel="noopener"
+                      className="text-[11px] text-muted-foreground hover:text-foreground underline"
+                    >
+                      Ver en Maps
+                    </a>
+                  </div>
+                  {phoneNotice && <p className="text-[10px] text-cyan-300 mt-1">{phoneNotice}</p>}
+                </div>
               </div>
               <div className="flex items-start gap-2">
                 <Globe size={15} className="text-muted-foreground mt-0.5 shrink-0" />
