@@ -264,32 +264,48 @@ function toPlace(raw: RawPlace): GooglePlace | null {
 }
 
 async function searchPlaceIds(input: MatchInput, address: string, key: string): Promise<string[]> {
-  const textQuery = [input.name, address].filter(Boolean).join(" ").slice(0, 240);
-  const body: Record<string, unknown> = {
-    textQuery,
-    languageCode: "es",
-    maxResultCount: 5,
-  };
+  const queries = [input.name, [input.name, address].filter(Boolean).join(" ")]
+    .map((query) => query.trim().slice(0, 240))
+    .filter((query, index, list) => query.length > 0 && list.indexOf(query) === index);
 
-  if (input.lat != null && input.lng != null) {
-    body.locationBias = {
-      circle: {
-        center: { latitude: input.lat, longitude: input.lng },
-        radius: PLACES_MATCH.searchRadiusM,
-      },
+  const ids: string[] = [];
+  let lastError: unknown = null;
+  for (const textQuery of queries) {
+    if (ids.length >= PLACES_MATCH.maxCandidates) break;
+
+    const body: Record<string, unknown> = {
+      textQuery,
+      languageCode: "es",
+      maxResultCount: 5,
     };
+
+    if (input.lat != null && input.lng != null) {
+      body.locationBias = {
+        circle: {
+          center: { latitude: input.lat, longitude: input.lng },
+          radius: PLACES_MATCH.searchRadiusM,
+        },
+      };
+    }
+
+    try {
+      const json = (await callPlaces(
+        "/places:searchText",
+        { method: "POST", fieldMask: "places.id", body },
+        key
+      )) as { places?: Array<{ id?: string }> };
+
+      for (const place of json.places ?? []) {
+        const id = (place.id || "").trim();
+        if (id && !ids.includes(id)) ids.push(id);
+      }
+    } catch (error) {
+      lastError = error;
+    }
   }
 
-  const json = (await callPlaces(
-    "/places:searchText",
-    { method: "POST", fieldMask: "places.id", body },
-    key
-  )) as { places?: Array<{ id?: string }> };
-
-  return (json.places ?? [])
-    .map((place) => (place.id || "").trim())
-    .filter(Boolean)
-    .slice(0, PLACES_MATCH.maxCandidates);
+  if (ids.length === 0 && lastError) throw lastError;
+  return ids.slice(0, PLACES_MATCH.maxCandidates);
 }
 
 const DETAIL_FIELDS = [
