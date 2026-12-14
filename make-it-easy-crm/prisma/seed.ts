@@ -6,8 +6,8 @@ const prisma = new PrismaClient()
 
 async function main() {
   // ── Contraseñas predeterminadas (cambiar tras primer ingreso) ──
-  const adminPassword    = await bcrypt.hash('MakeItEasy2026!', 10);
-  const comercialPassword = await bcrypt.hash('MakeItEasy2026!', 10);
+  const adminPassword    = await bcrypt.hash('Makeiteasy2026.', 10);
+  const comercialPassword = await bcrypt.hash('Makeiteasy2026.', 10);
 
   // ── Daniel Rangel — CEO, Automatizador, Desarrollador y Arquitecto de Procesos ──
   await prisma.usuario.upsert({
@@ -72,7 +72,7 @@ async function main() {
   // ── Usuario admin genérico de respaldo ──
   await prisma.usuario.upsert({
     where: { email: 'admin@makeiteasycol.com' },
-    update: {},
+    update: { passwordHash: adminPassword, rol: 'admin', activo: true },
     create: {
       email: 'admin@makeiteasycol.com',
       nombre: 'Administrador Make It Easy',
@@ -109,6 +109,7 @@ async function main() {
   console.log('  📧 cristian.makeiteasy@gmail.com | Rol: admin | Automatizador y Desarrollador');
   console.log('  📧 luis.makeiteasy@gmail.com     | Rol: admin | CEO y Comercial');
   console.log('  📧 admin@makeiteasycol.com       | Rol: admin | Administrador');
+  console.log('  🔑 Clave inicial: Makeiteasy2026.');
   console.log('');
   console.log('⚠️  IMPORTANTE: Cambia las contraseñas en Ajustes > Usuarios tras el primer login.');
 }
