@@ -74,7 +74,7 @@ export default function CotizacionesPage() {
     const [githubRepoVisibility, setGithubRepoVisibility] = useState<"private" | "public">("private");
     const [githubMode, setGithubMode] = useState<"create" | "link">("create");
     const [existingGithubRepo, setExistingGithubRepo] = useState("");
-    const [equipo, setEquipo] = useState<Array<{ id: string; nombre: string; email: string; rol: string }>>([]);
+    const [equipo, setEquipo] = useState<Array<{ id: string; nombre: string; email: string; rol: string; cargo?: string }>>([]);
     const [selectedDevEmail, setSelectedDevEmail] = useState("");
     const [isInitializing, setIsInitializing] = useState(false);
 
@@ -730,7 +730,7 @@ export default function CotizacionesPage() {
                                 <option value="">Sin asignar (asignar luego)</option>
                                 {equipo.map((u) => (
                                     <option key={u.id} value={u.email}>
-                                        {u.nombre} ({u.rol})
+                                        {u.nombre} ({u.cargo || u.rol})
                                     </option>
                                 ))}
                             </select>

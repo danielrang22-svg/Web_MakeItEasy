@@ -10,6 +10,7 @@ interface User {
   email: string;
   nombre: string;
   rol: "admin" | "ventas" | "comercial" | "desarrollador";
+  cargo?: string;
   activo: boolean;
   fechaCreacion: string;
 }
@@ -74,7 +75,7 @@ export default function UsuariosPage() {
         const res = await fetch(`/api/usuarios/${editingUser.id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ rol: data.rol })
+          body: JSON.stringify({ rol: data.rol, cargo: data.cargo })
         });
         if (!res.ok) throw new Error();
         setToast({ message: "Rol actualizado correctamente", type: "success" });
@@ -143,7 +144,10 @@ export default function UsuariosPage() {
                     }`}>
                       {u.rol === "admin" ? <Shield size={16} /> : u.rol === "comercial" ? <Users size={16} /> : <Users size={16} />}
                     </div>
-                    {u.nombre}
+                    <div>
+                      <span className="block">{u.nombre}</span>
+                      {u.cargo && <span className="text-[11px] font-normal text-muted-foreground">{u.cargo}</span>}
+                    </div>
                   </td>
                   <td className="py-4 px-5">{u.email}</td>
                   <td className="py-4 px-5">
@@ -207,6 +211,11 @@ export default function UsuariosPage() {
               </div>
             </>
           )}
+
+          <div>
+            <label className="block text-xs font-bold uppercase text-muted-foreground mb-1">Cargo / Especialidad</label>
+            <input name="cargo" type="text" defaultValue={editingUser?.cargo || ""} placeholder="Ej: CEO, Automatizador y Desarrollador" className="w-full p-3 rounded-xl bg-card border border-border focus:ring-2 focus:ring-mie-secondary outline-none" />
+          </div>
 
           <div>
             <label className="block text-xs font-bold uppercase text-muted-foreground mb-1">Nivel de Acceso (Rol)</label>

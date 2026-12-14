@@ -26,7 +26,9 @@ export async function POST(request: NextRequest) {
   const now = Date.now();
 
   try {
-    const { email, password } = await request.json();
+    const body = await request.json();
+    const email = String(body.email || "").trim().toLowerCase();
+    const password = String(body.password || "");
 
     // Check rate limit
     const attempt = loginAttempts.get(ip);
