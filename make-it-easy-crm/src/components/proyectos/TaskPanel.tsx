@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Modal } from "@/components/ui/SharedUI";
 import { Tarea, useTareasStore } from "@/lib/state/tareasStore";
-import { Trash2, Send, Clock, User, Tag, Github, Flag, MessageSquare } from "lucide-react";
+import { Trash2, Send, Clock, User, Tag, Github, Flag, MessageSquare, Globe, FileText, UserCheck } from "lucide-react";
+import { parseEvidencias } from "@/lib/reportes/portal";
 
 interface TaskPanelProps {
   task: Tarea;
@@ -23,6 +24,14 @@ export default function TaskPanel({ task, onClose }: TaskPanelProps) {
   
   const [comentario, setComentario] = useState("");
   const [localComments, setLocalComments] = useState<any[]>(task.comentarios || []);
+  const [equipo, setEquipo] = useState<Array<{ id: string; nombre: string; email: string; rol: string }>>([]);
+
+  useEffect(() => {
+    fetch("/api/usuarios/equipo")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list) => { if (Array.isArray(list)) setEquipo(list); })
+      .catch(() => {});
+  }, []);
 
   const handleSave = async () => {
     await updateTarea(task.id, {
@@ -55,9 +64,7 @@ export default function TaskPanel({ task, onClose }: TaskPanelProps) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         tareaId: task.id,
-        cuerpo: comentario,
-        autorNombre: "Admin Make It Easy",
-        autorEmail: "admin@makeiteasycol.com"
+        cuerpo: comentario
       })
     });
     if (res.ok) {
@@ -99,6 +106,7 @@ export default function TaskPanel({ task, onClose }: TaskPanelProps) {
             <select value={tipo} onChange={e => setTipo(e.target.value as any)} className="w-full text-xs p-1.5 rounded bg-card border border-border outline-none">
               <option value="product">Product (Historia)</option>
               <option value="development">Development (Técnica)</option>
+              <option value="ajuste">Ajuste / Cambio</option>
               <option value="bug">Bug</option>
             </select>
           </div>
@@ -123,8 +131,22 @@ export default function TaskPanel({ task, onClose }: TaskPanelProps) {
 
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
           <div>
-            <label className="text-[10px] text-muted-foreground font-bold uppercase flex items-center gap-1 mb-1"><User size={10}/> Asignado (Email)</label>
-            <input type="text" value={asignadoEmail} onChange={e => setAsignadoEmail(e.target.value)} placeholder="email@usuario.com" className="w-full text-xs p-1.5 rounded bg-card border border-border outline-none"/>
+            <label className="text-[10px] text-muted-foreground font-bold uppercase flex items-center gap-1 mb-1"><User size={10}/> Asignado</label>
+            <select
+              value={asignadoEmail}
+              onChange={e => setAsignadoEmail(e.target.value)}
+              className="w-full text-xs p-1.5 rounded bg-card border border-border outline-none"
+            >
+              <option value="">Sin asignar</option>
+              {equipo.map((u) => (
+                <option key={u.id} value={u.email}>
+                  {u.nombre} ({u.rol})
+                </option>
+              ))}
+              {asignadoEmail && !equipo.some((u) => u.email === asignadoEmail) && (
+                <option value={asignadoEmail}>{asignadoEmail}</option>
+              )}
+            </select>
           </div>
           <div>
             <label className="text-[10px] text-muted-foreground font-bold uppercase flex items-center gap-1 mb-1"><Clock size={10}/> Estimado (pts)</label>
@@ -147,6 +169,55 @@ export default function TaskPanel({ task, onClose }: TaskPanelProps) {
             placeholder="Describe los detalles de la tarea..."
           />
         </div>
+
+        {/* Origen y URL de referencia (si aplica) */}
+        {(task.origen === "CLIENTE" || task.origen === "COMERCIAL" || task.urlReferencia) && (
+          <div className="flex flex-wrap items-center gap-2 text-xs bg-muted/40 border border-border rounded-xl px-3 py-2">
+            {(task.origen === "CLIENTE" || task.origen === "COMERCIAL") && (
+              <span className="inline-flex items-center gap-1 font-bold text-mie-primary">
+                <UserCheck size={13} />
+                {task.origen === "CLIENTE" ? "Reportado por Cliente" : "Reportado por Comercial"}
+                {task.reportadoPorNombre ? `: ${task.reportadoPorNombre}` : ""}
+                {task.reportadoPorEmail ? ` (${task.reportadoPorEmail})` : ""}
+              </span>
+            )}
+            {task.urlReferencia && (
+              <span className="inline-flex items-center gap-1 text-muted-foreground">
+                <Globe size={13} /> {task.urlReferencia}
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Evidencias adjuntas */}
+        {parseEvidencias(task.evidenciasJson).length > 0 && (
+          <div>
+            <label className="text-xs font-bold text-foreground block mb-2">Evidencias adjuntas</label>
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+              {parseEvidencias(task.evidenciasJson).map((url) => {
+                const isPdf = url.toLowerCase().endsWith(".pdf");
+                return (
+                  <a
+                    key={url}
+                    href={url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block rounded-xl overflow-hidden border border-border bg-muted/30 hover:border-mie-primary transition-colors"
+                  >
+                    {isPdf ? (
+                      <div className="h-20 flex flex-col items-center justify-center gap-1 text-[10px] text-muted-foreground">
+                        <FileText size={18} />
+                        <span>PDF</span>
+                      </div>
+                    ) : (
+                      <img src={url} alt="Evidencia" className="w-full h-20 object-cover" />
+                    )}
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Comentarios */}
         <div className="mt-4 border-t border-border pt-4">

@@ -27,6 +27,7 @@ import GastosPanel from "@/components/proyectos/GastosPanel";
 import IngresosPanel from "@/components/proyectos/IngresosPanel";
 import InvoiceModal from "@/components/proyectos/InvoiceModal";
 import DocumentosPanel from "@/components/proyectos/DocumentosPanel";
+import ReportesClientePanel from "@/components/proyectos/ReportesClientePanel";
 import { useGastosStore } from "@/lib/state/gastosStore";
 
 const ESTADO_PROYECTO_STYLES: Record<EstadoProyecto, { bg: string; text: string; label: string }> = {
@@ -52,11 +53,12 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
 
     const [proyecto, setProyecto] = useState<Proyecto | null>(null);
     const [flows, setFlows] = useState<AutomationFlow[]>([]);
+    const [equipo, setEquipo] = useState<Array<{ id: string; nombre: string; email: string; rol: string }>>([]);
     const [toast, setToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
     const [isSaving, setIsSaving] = useState(false);
 
     // View tabs
-    const [activeTab, setActiveTab] = useState<"tasks" | "flows" | "github" | "bitacora" | "finanzas" | "documentos">("tasks");
+    const [activeTab, setActiveTab] = useState<"tasks" | "reportes" | "flows" | "github" | "bitacora" | "finanzas" | "documentos">("tasks");
     const [taskViewMode, setTaskViewMode] = useState<"board" | "list">("board");
 
     // Gastos store
@@ -90,6 +92,10 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
         loadTareas(id);
         loadMilestones(id);
         fetchGastos(id);
+        fetch("/api/usuarios/equipo")
+            .then((r) => (r.ok ? r.json() : []))
+            .then((list) => { if (Array.isArray(list)) setEquipo(list); })
+            .catch(() => {});
     }, [id, loadProyectos, loadOrdenes, loadCotizaciones, loadTareas, loadMilestones, fetchGastos]);
 
     const projectGastos = gastos.filter(g => g.proyectoId === id);
@@ -259,7 +265,7 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
     };
 
     return (
-        <div className="px-5 pb-32">
+        <div className="px-1 sm:px-5 pb-32">
             <div className="mt-4 mb-6">
                 <Link 
                     href="/proyectos" 
@@ -275,7 +281,7 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                             <Cpu size={14} className="text-mie-blue" /> Client: {proyecto.clienteNombre}
                         </p>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                         <label className="text-xs font-bold text-muted-foreground uppercase">Estado:</label>
                         <select 
                             value={proyecto.estado} 
@@ -302,18 +308,20 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
 
             {/* === BANNER: Plan Completo — Mover a Revisión === */}
             {mostrarBannerRevision && (
-                <div className="mb-5 flex items-center gap-4 p-4 rounded-2xl bg-orange-50 dark:bg-orange-900/20 ring-1 ring-orange-300 dark:ring-orange-700">
-                    <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-orange-100 dark:bg-orange-900/40 flex items-center justify-center">
-                        <Award size={20} className="text-orange-600" />
-                    </div>
-                    <div className="flex-1">
-                        <p className="font-bold text-orange-800 dark:text-orange-300 text-sm">¡Todas las tareas completadas!</p>
-                        <p className="text-xs text-orange-600 dark:text-orange-400 mt-0.5">El plan de trabajo está al 100%. Mueve el proyecto a <strong>En Revisión</strong> para que el cliente revise y apruebe el entregable.</p>
+                <div className="mb-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 p-4 rounded-2xl bg-orange-50 dark:bg-orange-900/20 ring-1 ring-orange-300 dark:ring-orange-700">
+                    <div className="flex items-start sm:items-center gap-3 flex-1">
+                        <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-orange-100 dark:bg-orange-900/40 flex items-center justify-center">
+                            <Award size={20} className="text-orange-600" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                            <p className="font-bold text-orange-800 dark:text-orange-300 text-sm">¡Todas las tareas completadas!</p>
+                            <p className="text-xs text-orange-600 dark:text-orange-400 mt-0.5">El plan de trabajo está al 100%. Mueve el proyecto a <strong>En Revisión</strong> para que el cliente revise y apruebe el entregable.</p>
+                        </div>
                     </div>
                     <button
                         onClick={() => handleStatusChange(EstadoProyecto.EN_REVISION)}
                         disabled={isSaving}
-                        className="flex-shrink-0 flex items-center gap-1.5 bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors shadow-sm"
+                        className="w-full sm:w-auto flex-shrink-0 flex items-center justify-center gap-1.5 bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors shadow-sm"
                     >
                         <Eye size={14} />
                         Enviar a Revisión
@@ -323,18 +331,20 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
 
             {/* === BANNER: En Revisión — Esperando aceptación del cliente === */}
             {proyecto.estado === EstadoProyecto.EN_REVISION && (
-                <div className="mb-5 flex items-center gap-4 p-4 rounded-2xl bg-blue-50 dark:bg-blue-900/20 ring-1 ring-blue-300 dark:ring-blue-700">
-                    <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center">
-                        <Eye size={20} className="text-blue-600" />
-                    </div>
-                    <div className="flex-1">
-                        <p className="font-bold text-blue-800 dark:text-blue-300 text-sm">Proyecto en Revisión del Cliente</p>
-                        <p className="text-xs text-blue-600 dark:text-blue-400 mt-0.5">Esperando que el cliente revise y apruebe los entregables. Cuando confirme su aceptación, marca el proyecto como <strong>Aceptado por Cliente</strong>.</p>
+                <div className="mb-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 p-4 rounded-2xl bg-blue-50 dark:bg-blue-900/20 ring-1 ring-blue-300 dark:ring-blue-700">
+                    <div className="flex items-start sm:items-center gap-3 flex-1">
+                        <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center">
+                            <Eye size={20} className="text-blue-600" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                            <p className="font-bold text-blue-800 dark:text-blue-300 text-sm">Proyecto en Revisión del Cliente</p>
+                            <p className="text-xs text-blue-600 dark:text-blue-400 mt-0.5">Esperando que el cliente revise y apruebe los entregables. Cuando confirme su aceptación, marca el proyecto como <strong>Aceptado por Cliente</strong>.</p>
+                        </div>
                     </div>
                     <button
                         onClick={() => handleStatusChange(EstadoProyecto.ACEPTADO_CLIENTE)}
                         disabled={isSaving}
-                        className="flex-shrink-0 flex items-center gap-1.5 bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors shadow-sm"
+                        className="w-full sm:w-auto flex-shrink-0 flex items-center justify-center gap-1.5 bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors shadow-sm"
                     >
                         <ShieldCheck size={14} />
                         Marcar Aceptado
@@ -344,17 +354,19 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
 
             {/* === BANNER: Aceptado — Listo para facturar === */}
             {proyecto.estado === EstadoProyecto.ACEPTADO_CLIENTE && (
-                <div className="mb-5 flex items-center gap-4 p-4 rounded-2xl bg-teal-50 dark:bg-teal-900/20 ring-1 ring-teal-300 dark:ring-teal-700">
-                    <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-teal-100 dark:bg-teal-900/40 flex items-center justify-center">
-                        <ShieldCheck size={20} className="text-teal-600" />
-                    </div>
-                    <div className="flex-1">
-                        <p className="font-bold text-teal-800 dark:text-teal-300 text-sm">¡Cliente aprobó el proyecto!</p>
-                        <p className="text-xs text-teal-600 dark:text-teal-400 mt-0.5">Ya puedes generar la <strong>factura de cierre</strong> y cobrar el saldo pendiente. Una vez pagado, marca el proyecto como Completado.</p>
+                <div className="mb-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 p-4 rounded-2xl bg-teal-50 dark:bg-teal-900/20 ring-1 ring-teal-300 dark:ring-teal-700">
+                    <div className="flex items-start sm:items-center gap-3 flex-1">
+                        <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-teal-100 dark:bg-teal-900/40 flex items-center justify-center">
+                            <ShieldCheck size={20} className="text-teal-600" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                            <p className="font-bold text-teal-800 dark:text-teal-300 text-sm">¡Cliente aprobó el proyecto!</p>
+                            <p className="text-xs text-teal-600 dark:text-teal-400 mt-0.5">Ya puedes generar la <strong>factura de cierre</strong> y cobrar el saldo pendiente. Una vez pagado, marca el proyecto como Completado.</p>
+                        </div>
                     </div>
                     <button
                         onClick={() => setShowInvoiceModal(true)}
-                        className="flex-shrink-0 flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors shadow-sm"
+                        className="w-full sm:w-auto flex-shrink-0 flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors shadow-sm"
                     >
                         <FileText size={14} />
                         Generar Factura
@@ -444,40 +456,51 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
             </div>
 
             {/* TAB SELECTOR */}
-            <div className="flex gap-4 border-b border-border mb-6">
+            <div className="flex gap-4 border-b border-border mb-6 overflow-x-auto whitespace-nowrap -mx-1 px-1">
                 <button 
                     onClick={() => setActiveTab("tasks")}
-                    className={`pb-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-colors ${activeTab === "tasks" ? "border-mie-primary text-mie-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                    className={`pb-3 text-xs sm:text-sm font-bold flex items-center gap-2 border-b-2 shrink-0 transition-colors ${activeTab === "tasks" ? "border-mie-primary text-mie-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
                 >
                     <LayoutList size={16}/> Tablero de Tareas
                 </button>
                 <button 
+                    onClick={() => setActiveTab("reportes")}
+                    className={`pb-3 text-xs sm:text-sm font-bold flex items-center gap-2 border-b-2 shrink-0 transition-colors ${activeTab === "reportes" ? "border-mie-primary text-mie-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                >
+                    <Wrench size={16}/> Ajustes y Bugs
+                    {tareas.filter(t => (t.origen === "CLIENTE" || t.origen === "COMERCIAL" || t.tipo === "bug" || t.tipo === "ajuste") && t.estado !== "COMPLETADO").length > 0 && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-500">
+                            {tareas.filter(t => (t.origen === "CLIENTE" || t.origen === "COMERCIAL" || t.tipo === "bug" || t.tipo === "ajuste") && t.estado !== "COMPLETADO").length}
+                        </span>
+                    )}
+                </button>
+                <button 
                     onClick={() => setActiveTab("flows")}
-                    className={`pb-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-colors ${activeTab === "flows" ? "border-mie-primary text-mie-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                    className={`pb-3 text-xs sm:text-sm font-bold flex items-center gap-2 border-b-2 shrink-0 transition-colors ${activeTab === "flows" ? "border-mie-primary text-mie-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
                 >
                     <Activity size={16}/> Integraciones n8n
                 </button>
                 <button 
                     onClick={() => setActiveTab("github")}
-                    className={`pb-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-colors ${activeTab === "github" ? "border-mie-primary text-mie-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                    className={`pb-3 text-xs sm:text-sm font-bold flex items-center gap-2 border-b-2 shrink-0 transition-colors ${activeTab === "github" ? "border-mie-primary text-mie-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
                 >
                     <Github size={16}/> GitHub Webhooks
                 </button>
                 <button 
                     onClick={() => setActiveTab("bitacora")}
-                    className={`pb-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-colors ${activeTab === "bitacora" ? "border-mie-primary text-mie-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                    className={`pb-3 text-xs sm:text-sm font-bold flex items-center gap-2 border-b-2 shrink-0 transition-colors ${activeTab === "bitacora" ? "border-mie-primary text-mie-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
                 >
                     <BookOpen size={16}/> Bitácora
                 </button>
                 <button 
                     onClick={() => setActiveTab("finanzas")}
-                    className={`pb-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-colors ${activeTab === "finanzas" ? "border-mie-primary text-mie-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                    className={`pb-3 text-xs sm:text-sm font-bold flex items-center gap-2 border-b-2 shrink-0 transition-colors ${activeTab === "finanzas" ? "border-mie-primary text-mie-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
                 >
                     <DollarSign size={16}/> Finanzas
                 </button>
                 <button 
                     onClick={() => setActiveTab("documentos")}
-                    className={`pb-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-colors ${activeTab === "documentos" ? "border-mie-primary text-mie-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                    className={`pb-3 text-xs sm:text-sm font-bold flex items-center gap-2 border-b-2 shrink-0 transition-colors ${activeTab === "documentos" ? "border-mie-primary text-mie-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
                 >
                     <FileText size={16}/> Documentos
                 </button>
@@ -490,8 +513,8 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                 <div className="lg:col-span-3 space-y-6">
                     
                     {activeTab === "tasks" && (
-                        <div className="bg-card ring-1 ring-border rounded-3xl p-6 shadow-sm min-h-[500px]">
-                            <div className="flex items-center justify-between mb-6">
+                        <div className="bg-card ring-1 ring-border rounded-3xl p-4 sm:p-6 shadow-sm min-h-[500px]">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
                                 <div>
                                     <h2 className="text-lg font-bold flex items-center gap-2">
                                         <LayoutList size={20} className="text-mie-primary" />
@@ -499,7 +522,7 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                     </h2>
                                     <p className="text-xs text-muted-foreground mt-0.5">Gestión de tareas, bugs y requerimientos del proyecto</p>
                                 </div>
-                                <div className="flex gap-2 items-center">
+                                <div className="flex flex-wrap gap-2 items-center">
                                     <div className="flex bg-muted/50 p-1 rounded-xl mr-2">
                                         <button 
                                             onClick={() => setTaskViewMode("board")}
@@ -547,6 +570,14 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                 </div>
                             )}
                         </div>
+                    )}
+
+                    {activeTab === "reportes" && (
+                        <ReportesClientePanel
+                            proyecto={proyecto}
+                            onProyectoUpdated={(patch) => setProyecto((prev) => (prev ? { ...prev, ...patch } : prev))}
+                            onTaskClick={(t) => setSelectedTask(t)}
+                        />
                     )}
 
                     {activeTab === "flows" && (
@@ -629,8 +660,8 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                 </h2>
                                 <p className="text-xs text-muted-foreground mt-0.5">Control de versiones, PRs y commits para este proyecto</p>
                             </div>
-                            <div className="h-[400px]">
-                                <GitHubPanel githubRepo={proyecto.githubRepo || null} />
+                            <div className="h-[460px]">
+                                <GitHubPanel githubRepo={proyecto.githubRepo || null} proyectoId={proyecto.id} />
                             </div>
                         </div>
                     )}
@@ -660,6 +691,37 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
 
                 {/* Right Side (1 column) */}
                 <div className="space-y-6">
+                    {/* Developer Assignment */}
+                    <div className="bg-card ring-1 ring-border rounded-3xl p-5 shadow-sm">
+                        <h3 className="font-bold text-sm mb-2.5 flex items-center gap-2">
+                            <ShieldCheck size={16} className="text-mie-primary" /> Desarrollador asignado
+                        </h3>
+                        <select
+                            value={proyecto.desarrolladorEmail || ""}
+                            onChange={async (e) => {
+                                const email = e.target.value;
+                                const member = equipo.find((u) => u.email === email);
+                                try {
+                                    await updateProyecto(proyecto.id, {
+                                        desarrolladorEmail: email || null,
+                                        desarrolladorNombre: member ? member.nombre : null,
+                                    });
+                                    setToast({ message: member ? `Asignado a ${member.nombre}` : "Asignación removida", type: "success" });
+                                } catch {
+                                    setToast({ message: "Error al asignar desarrollador", type: "error" });
+                                }
+                            }}
+                            className="w-full px-3 py-2 bg-muted/40 border border-border rounded-xl text-xs outline-none focus:ring-2 focus:ring-mie-primary"
+                        >
+                            <option value="">Sin asignar</option>
+                            {equipo.map((u) => (
+                                <option key={u.id} value={u.email}>
+                                    {u.nombre} ({u.rol})
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
                     {/* Milestones Panel */}
                     <div className="h-[300px]">
                         <MilestonesView proyectoId={proyecto.id} />

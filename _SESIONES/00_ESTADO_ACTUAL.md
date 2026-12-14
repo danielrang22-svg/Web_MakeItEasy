@@ -1,5 +1,5 @@
 # Estado actual — Web_MakeItEasy
-Actualizado: 2026-12-01 17:59 | Sesión: 2026-12-01_1759_telefonos-google.md
+Actualizado: 2026-12-14 10:06 | Sesión: 2026-12-14_1006_portal-ajustes-proyectos.md
 
 ## Objetivo del proyecto
 Sitio público de Make It Easy y CRM interno (leads, cotizaciones, proyectos y Radar de prospección).
@@ -44,6 +44,9 @@ Sitio público de Make It Easy y CRM interno (leads, cotizaciones, proyectos y R
 - [x] E-E-A-T en el análisis IA (experiencia, expertise, autoridad, confianza) con evidencia y bloque en ficha/imprimible; lectura por framework SEO en auditoría e informe. PR #17, run `44424128428` verde.
 - [x] Producción tras #17: `/login` 200; `/api/radar/analyze` y `/api/radar/audit` 401 sin sesión.
 - [x] **Radar reactivado (2026-12-01)**: `crm.makeiteasycol.com` devolvía 404 porque nginx apuntaba todo a `:3020` (CRM nuevo) y PM2 había perdido `mie-crm`. Ahora `/` y `/_next/static/` → `:3011` (Radar) y `/crm` → `:3020`. Verificado: `/login` 200, `/radar` 307, `/api/radar/*` 401, `/api/deploy` 401.
+
+- [x] **Teléfonos del Radar (2026-12-01)**: se completan desde la web del negocio y Google Places (New), con match por distancia/nombre, caché 90 días y tope de 200 consultas/día. Probado con «Dentales Estudio»: `+57 310 322 9348` (8 m, PR #18/#19).
+- [x] **Portal de Ajustes y Bugs + Flujo Completo Proyecto (2026-12-14)**: pestaña «Ajustes y Bugs» en `/proyectos/[id]`, portal público `/reporte/[token]` (auto-generado al crear proyecto), asignación de desarrollador (`rol: desarrollador`, `/api/usuarios/equipo`, filtro en `/proyectos`), `_BLUEPRINT/PLAN_DE_TRABAJO.md` inicial al crear repo en GitHub, arranque local (`/api/proyectos/[id]/local-init`), firma HMAC en `/api/github/webhook` y bitácora automática (`recordProjectEvent`). Rama `feature/portal-ajustes-proyectos`, tests 77/77, build OK.
 
 ## En curso
 - [ ] Probar el Radar autenticado en `crm.makeiteasycol.com/radar` (Mazurén + Gimnasios).

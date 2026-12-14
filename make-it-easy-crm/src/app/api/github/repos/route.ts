@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { buildInitialPlanMarkdown } from "@/lib/github/planTemplate";
 
 export async function POST(req: NextRequest) {
     try {
@@ -8,10 +9,11 @@ export async function POST(req: NextRequest) {
         }
 
         const body = await req.json();
-        const { action, fullName, nombre, descripcion, privado = true } = body;
+        const { action, fullName, nombre, descripcion, privado = true, fasesJson, tituloPropuesta } = body;
 
         const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://tusistema.com";
         const webhookUrl = `${appUrl}/api/github/webhook`;
+        const webhookSecret = process.env.GITHUB_WEBHOOK_SECRET;
 
         if (action === "link") {
             if (!fullName || !fullName.includes("/")) {
@@ -51,7 +53,8 @@ export async function POST(req: NextRequest) {
                     config: {
                         url: webhookUrl,
                         content_type: "json",
-                        insecure_ssl: "0"
+                        insecure_ssl: "0",
+                        ...(webhookSecret ? { secret: webhookSecret } : {}),
                     }
                 })
             });
@@ -125,7 +128,8 @@ export async function POST(req: NextRequest) {
                 config: {
                     url: webhookUrl,
                     content_type: "json",
-                    insecure_ssl: "0"
+                    insecure_ssl: "0",
+                    ...(webhookSecret ? { secret: webhookSecret } : {}),
                 }
             })
         });
@@ -139,12 +143,35 @@ export async function POST(req: NextRequest) {
             console.error("No se pudo configurar el webhook automáticamente:", webhookError);
         }
 
+        // 3. Crear _BLUEPRINT/PLAN_DE_TRABAJO.md inicial desde la cotización
+        let planCreated = false;
+        if (fasesJson || tituloPropuesta) {
+            const planMd = buildInitialPlanMarkdown(tituloPropuesta || nombre, fasesJson);
+            const planRes = await fetch(
+                `https://api.github.com/repos/${owner}/${repo}/contents/_BLUEPRINT/PLAN_DE_TRABAJO.md`,
+                {
+                    method: "PUT",
+                    headers: {
+                        "Authorization": `token ${token}`,
+                        "Accept": "application/vnd.github.v3+json",
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        message: "chore: inicializar PLAN_DE_TRABAJO desde CRM",
+                        content: Buffer.from(planMd, "utf8").toString("base64"),
+                    }),
+                }
+            );
+            planCreated = planRes.ok;
+        }
+
         return NextResponse.json({
             success: true,
             full_name: full_name,
             html_url: repoData.html_url,
             webhook_configured: webhookSuccess,
-            webhook_error: webhookError
+            webhook_error: webhookError,
+            plan_created: planCreated,
         });
 
     } catch (error: any) {

@@ -164,6 +164,10 @@ model Proyecto {
 
   herramientasUsadas String? // Comma separated list of tools (n8n, Make, Stripe, etc.)
   githubRepo         String? // e.g. "owner/repo"
+  desarrolladorEmail  String?
+  desarrolladorNombre String?
+  portalToken        String? @unique
+  portalActivo       Boolean @default(true)
 
   // Financial tracking
   valorTotal Float  @default(0)
@@ -196,9 +200,14 @@ model Tarea {
   milestoneId    String?
   titulo         String
   descripcion    String?
-  tipo           String    @default("development") // "product" | "development" | "bug"
+  tipo           String    @default("development") // "product" | "development" | "bug" | "ajuste"
   estado         String    @default("PENDIENTE") // "BACKLOG" | "PENDIENTE" | "EN_PROGRESO" | "REVISION" | "QA" | "COMPLETADO"
   prioridad      Int       @default(0) // 0=none 1=low 2=medium 3=high 4=urgent
+  origen         String    @default("INTERNO") // "INTERNO" | "COMERCIAL" | "CLIENTE"
+  reportadoPorNombre String?
+  reportadoPorEmail  String?
+  urlReferencia      String?
+  evidenciasJson     String? // JSON array of attachment URLs
   asignadoEmail  String?
   estimado       Int? // Story points
   githubBranch   String? // e.g. "feat/login"
@@ -216,6 +225,7 @@ model Tarea {
   comentarios ComentarioTarea[]
 
   @@index([proyectoId])
+  @@index([proyectoId, origen])
   @@index([parentId])
   @@map("tareas")
 }
@@ -328,7 +338,7 @@ model Usuario {
   email              String   @unique
   passwordHash       String?
   nombre             String
-  rol                String   @default("ventas") // "admin" | "ventas" | "comercial"
+  rol                String   @default("ventas") // "admin" | "ventas" | "comercial" | "desarrollador"
   activo             Boolean  @default(true)
   fechaCreacion      DateTime @default(now())
   fechaActualizacion DateTime @updatedAt

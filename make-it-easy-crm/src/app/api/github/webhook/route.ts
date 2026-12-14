@@ -1,9 +1,29 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createHmac, timingSafeEqual } from "crypto";
 import prisma from "@/lib/prisma";
+import { recordProjectEvent } from "@/lib/notify";
+
+function verifyGithubSignature(rawBody: string, signatureHeader: string | null): boolean {
+  const secret = process.env.GITHUB_WEBHOOK_SECRET;
+  if (!secret) return true;
+  if (!signatureHeader || !signatureHeader.startsWith("sha256=")) return false;
+
+  const expected = "sha256=" + createHmac("sha256", secret).update(rawBody).digest("hex");
+  const sigBuf = Buffer.from(signatureHeader);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length) return false;
+  return timingSafeEqual(sigBuf, expBuf);
+}
 
 export async function POST(request: NextRequest) {
   try {
-    const payload = await request.json();
+    const rawBody = await request.text();
+    const signature = request.headers.get("x-hub-signature-256");
+    if (!verifyGithubSignature(rawBody, signature)) {
+      return NextResponse.json({ error: "Firma de webhook inválida" }, { status: 401 });
+    }
+
+    const payload = JSON.parse(rawBody);
 
     // Event: Pull Request (opened or closed)
     if (payload.pull_request) {
@@ -79,6 +99,16 @@ export async function POST(request: NextRequest) {
               where: { id: { in: matchingTasks.map(t => t.id) } },
               data: { estado: "COMPLETADO", completadaEn: new Date() }
             });
+            if (project) {
+              await recordProjectEvent({
+                proyectoId: project.id,
+                autorNombre: pr.user?.login || "GitHub",
+                autorEmail: "github-webhook@makeiteasycol.com",
+                entrada: `PR #${pr.number} (${branchName}) fusionado: ${matchingTasks.length} tarea(s) marcadas como COMPLETADO.`,
+                webhookEvent: "github.pr_merged",
+                webhookData: { prNumber: pr.number, branchName, tasksClosed: matchingTasks.length },
+              });
+            }
             console.log(`[GitHub Webhook] ${matchingTasks.length} tarea(s) cerradas automáticamente por el PR merged de la rama ${branchName}`);
           }
         }
@@ -143,6 +173,13 @@ export async function POST(request: NextRequest) {
               if (phases.length > 0) {
                 const res = await syncPlanToDb(project.id, phases);
                 console.log(`[GitHub Webhook] Sync exitoso para ${project.id}:`, res);
+                await recordProjectEvent({
+                  proyectoId: project.id,
+                  autorNombre: "GitHub Sync",
+                  autorEmail: "github-webhook@makeiteasycol.com",
+                  entrada: `PLAN_DE_TRABAJO.md sincronizado (${res.phasesSynced} fases, ${res.tasksSynced} tareas sincronizadas, ${res.tasksDeleted} eliminadas).`,
+                  webhookEvent: "github.plan_synced",
+                });
               }
             } catch (err) {
               console.error(`[GitHub Webhook] Error sincronizando plan para ${project.id}:`, err);

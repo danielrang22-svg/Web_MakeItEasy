@@ -23,7 +23,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [toast, setToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
     const pathname = usePathname();
-    const isPublicRoute = pathname === "/login" || pathname?.startsWith("/contrato/");
+    const isReportePublic = pathname?.startsWith("/reporte/");
+    const isPublicRoute = pathname === "/login" || pathname?.startsWith("/contrato/") || isReportePublic;
 
     // Listen to sidebar create lead trigger
     useEffect(() => {
@@ -86,7 +87,10 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
     // If it's a public route, just render the children without the CRM shell
     if (isPublicRoute) {
-        return <main className="min-h-screen bg-[#0e0e0e] text-white flex items-center justify-center relative overflow-hidden w-full">{children}</main>;
+        if (isReportePublic) {
+            return <main className="min-h-screen bg-[#080B11] text-white w-full overflow-x-hidden">{children}</main>;
+        }
+        return <main className="min-h-screen bg-[#0e0e0e] text-white flex items-center justify-center relative overflow-x-hidden w-full">{children}</main>;
     }
 
     return (
@@ -96,7 +100,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
             <div className="flex-1 md:ml-60 flex flex-col min-w-0 h-screen overflow-hidden">
                 <Header />
                 
-                <main className="flex-1 overflow-y-auto bg-grid-pattern p-6 pb-32" style={{ backgroundColor: "#0B111B" }}>
+                <main className="flex-1 overflow-y-auto overflow-x-hidden bg-grid-pattern p-3 sm:p-6 pb-28 sm:pb-32" style={{ backgroundColor: "#0B111B" }}>
                     {children}
                 </main>
             </div>

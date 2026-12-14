@@ -74,6 +74,8 @@ export default function CotizacionesPage() {
     const [githubRepoVisibility, setGithubRepoVisibility] = useState<"private" | "public">("private");
     const [githubMode, setGithubMode] = useState<"create" | "link">("create");
     const [existingGithubRepo, setExistingGithubRepo] = useState("");
+    const [equipo, setEquipo] = useState<Array<{ id: string; nombre: string; email: string; rol: string }>>([]);
+    const [selectedDevEmail, setSelectedDevEmail] = useState("");
     const [isInitializing, setIsInitializing] = useState(false);
 
     // Contract generation state
@@ -99,6 +101,10 @@ export default function CotizacionesPage() {
         loadContactos(); 
         loadProyectos();
         loadOrdenes();
+        fetch("/api/usuarios/equipo")
+            .then((r) => (r.ok ? r.json() : []))
+            .then((list) => { if (Array.isArray(list)) setEquipo(list); })
+            .catch(() => {});
     }, [loadCotizaciones, loadLeads, loadEmpresas, loadContactos, loadProyectos, loadOrdenes]);
 
     // Close quick state menu when clicking outside
@@ -228,6 +234,7 @@ export default function CotizacionesPage() {
         setGithubRepoVisibility("private");
         setGithubMode("create");
         setExistingGithubRepo("");
+        setSelectedDevEmail("");
     }
 
     async function handleInitProjectConfirmed(e: React.FormEvent) {
@@ -236,7 +243,11 @@ export default function CotizacionesPage() {
         setIsInitializing(true);
 
         try {
-            const proyecto = await generarDesdeCotizacion(initProjectCot);
+            const devObj = equipo.find((u) => u.email === selectedDevEmail);
+            const proyecto = await generarDesdeCotizacion(
+                initProjectCot,
+                devObj ? { email: devObj.email, nombre: devObj.nombre } : undefined
+            );
             if (!proyecto) throw new Error("No se pudo generar el proyecto base");
             
             await updateCotizacion(initProjectCot.id, { estado: EstadoCotizacion.APROBADA_CLIENTE });
@@ -314,7 +325,9 @@ export default function CotizacionesPage() {
                         body: JSON.stringify({
                             nombre: safeName,
                             descripcion: `CRM Generated: ${initProjectCot.tituloPropuesta}`,
-                            privado: githubRepoVisibility === "private"
+                            privado: githubRepoVisibility === "private",
+                            fasesJson: initProjectCot.fasesJson,
+                            tituloPropuesta: initProjectCot.tituloPropuesta,
                         })
                     });
 
@@ -326,6 +339,9 @@ export default function CotizacionesPage() {
                                 headers: { "Content-Type": "application/json" },
                                 body: JSON.stringify({ githubRepo: repoData.full_name })
                             });
+                            if (repoData.plan_created) {
+                                await fetch(`/api/proyectos/${proyecto.id}/sync-plan`, { method: "POST" }).catch(() => {});
+                            }
                             successMessage = "Proyecto y repositorio de GitHub creados exitosamente";
                             if (!repoData.webhook_configured) {
                                 successMessage = "Repo creado, pero falló la configuración del Webhook.";
@@ -699,6 +715,25 @@ export default function CotizacionesPage() {
                         <div className="bg-muted/50 p-4 rounded-xl border border-border">
                             <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider mb-1">Cliente / Proyecto</p>
                             <p className="text-sm font-bold text-foreground">{initProjectCot.empresaNombre}</p>
+                        </div>
+
+                        <div>
+                            <label className="block text-xs font-bold uppercase text-muted-foreground mb-1.5">
+                                Desarrollador responsable
+                            </label>
+                            <select
+                                value={selectedDevEmail}
+                                onChange={(e) => setSelectedDevEmail(e.target.value)}
+                                disabled={isInitializing}
+                                className="w-full px-3 py-2.5 bg-background rounded-xl border border-border outline-none text-sm"
+                            >
+                                <option value="">Sin asignar (asignar luego)</option>
+                                {equipo.map((u) => (
+                                    <option key={u.id} value={u.email}>
+                                        {u.nombre} ({u.rol})
+                                    </option>
+                                ))}
+                            </select>
                         </div>
                         
                         <div className="bg-muted p-4 rounded-xl border border-border mt-4">
