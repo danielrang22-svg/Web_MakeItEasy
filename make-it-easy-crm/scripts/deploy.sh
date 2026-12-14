@@ -31,6 +31,10 @@ if [ "${SKIP_SYNC:-0}" != "1" ] && [ -d "$SRC/src" ]; then
   if [ -d "$SRC/prisma/migrations" ]; then
     rsync -a "$SRC/prisma/migrations/" "$APP/prisma/migrations/"
   fi
+  if [ -f "$SRC/scripts/deploy.sh" ]; then
+    mkdir -p "$APP/scripts"
+    rsync -a "$SRC/scripts/deploy.sh" "$APP/scripts/deploy.sh"
+  fi
   for f in package.json next.config.ts postcss.config.mjs tsconfig.json; do
     if [ -f "$SRC/$f" ]; then rsync -a "$SRC/$f" "$APP/$f"; fi
   done
