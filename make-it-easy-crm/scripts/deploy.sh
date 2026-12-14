@@ -25,6 +25,9 @@ if [ "${SKIP_SYNC:-0}" != "1" ] && [ -d "$SRC/src" ]; then
   echo "[deploy] Sincronizando código desde $SRC"
   rsync -a --delete "$SRC/src/" "$APP/src/"
   rsync -a "$SRC/prisma/schema.prisma" "$APP/prisma/schema.prisma"
+  if [ -f "$SRC/prisma/seed.ts" ]; then
+    rsync -a "$SRC/prisma/seed.ts" "$APP/prisma/seed.ts"
+  fi
   if [ -d "$SRC/prisma/migrations" ]; then
     rsync -a "$SRC/prisma/migrations/" "$APP/prisma/migrations/"
   fi
@@ -40,9 +43,12 @@ echo "[deploy] Instalando dependencias"
 # sin esto npm omite typescript/tailwind y el build falla.
 NODE_ENV=development npm install --include=dev --no-audit --no-fund --loglevel=error
 
-echo "[deploy] Prisma generate + migrate"
+echo "[deploy] Prisma generate + migrate + seed"
 npx prisma generate
 npx prisma migrate deploy
+if [ -f "$APP/prisma/seed.ts" ]; then
+  npx tsx "$APP/prisma/seed.ts"
+fi
 
 echo "[deploy] Build"
 # El build se ejecuta con entorno limpio: si hereda las variables del proceso
