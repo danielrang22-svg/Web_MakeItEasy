@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { SignJWT } from "jose";
 import prisma from "@/lib/prisma";
 import bcrypt from "bcryptjs";
+import { ensureCoreAdmins } from "@/lib/ensureAdmins";
 
 if (!process.env.AUTH_SECRET) {
   throw new Error("AUTH_SECRET environment variable is required");
@@ -41,9 +42,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    await ensureCoreAdmins();
+
     // Buscar el usuario por email
     const user = await prisma.usuario.findUnique({
       where: { email },
+      select: {
+        id: true,
+        email: true,
+        passwordHash: true,
+        nombre: true,
+        rol: true,
+        activo: true,
+      },
     });
 
     if (!user || !user.activo) {
