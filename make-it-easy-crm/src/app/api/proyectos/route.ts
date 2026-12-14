@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { verifyAuthRole } from '@/lib/auth';
 import { requireFields, sanitize } from '@/lib/validate';
+import { generatePortalToken } from '@/lib/reportes/token';
+import { recordProjectEvent } from '@/lib/notify';
 
 export async function GET(request: NextRequest) {
   const auth = await verifyAuthRole(request);
@@ -38,6 +40,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const desarrolladorEmail = body.desarrolladorEmail ? sanitize(body.desarrolladorEmail).trim() : null;
+    const desarrolladorNombre = body.desarrolladorNombre ? sanitize(body.desarrolladorNombre).trim() : null;
+
     const newProyecto = await prisma.proyecto.create({
       data: {
         leadId:               body.leadId            || null,
@@ -48,10 +53,30 @@ export async function POST(request: NextRequest) {
         fechaEntregaEstimada: body.fechaEntregaEstimada ? new Date(body.fechaEntregaEstimada) : null,
         notas:                sanitize(body.notas) ?? '',
         herramientasUsadas:   body.herramientasUsadas ?? '',
+        desarrolladorEmail,
+        desarrolladorNombre,
+        portalToken:          generatePortalToken(),
+        portalActivo:         true,
         valorTotal:           valorTotal,
         moneda:               moneda,
       },
     });
+
+    if (desarrolladorEmail) {
+      await recordProjectEvent({
+        proyectoId: newProyecto.id,
+        autorNombre: auth.nombre,
+        autorEmail: auth.email,
+        entrada: `Proyecto asignado a ${desarrolladorNombre || desarrolladorEmail}.`,
+        webhookEvent: "proyecto.asignado",
+        webhookData: {
+          proyectoTitulo: newProyecto.titulo,
+          clienteNombre: newProyecto.clienteNombre,
+          desarrolladorEmail,
+          desarrolladorNombre,
+        },
+      });
+    }
 
     if (newProyecto.leadId) {
       await prisma.lead.update({

@@ -9,7 +9,7 @@ interface User {
   id: string;
   email: string;
   nombre: string;
-  rol: "admin" | "ventas" | "comercial";
+  rol: "admin" | "ventas" | "comercial" | "desarrollador";
   activo: boolean;
   fechaCreacion: string;
 }
@@ -150,9 +150,10 @@ export default function UsuariosPage() {
                     <span className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider ${
                       u.rol === "admin" ? "bg-red-100 text-red-600 dark:bg-red-900/30" 
                       : u.rol === "comercial" ? "bg-amber-100 text-amber-600 dark:bg-amber-900/30"
+                      : u.rol === "desarrollador" ? "bg-purple-100 text-purple-600 dark:bg-purple-900/30"
                       : "bg-blue-100 text-mie-primary dark:bg-blue-900/30"
                     }`}>
-                      {u.rol === "admin" ? "Admin" : u.rol === "comercial" ? "Comercial" : "Ventas"}
+                      {u.rol === "admin" ? "Admin" : u.rol === "comercial" ? "Comercial" : u.rol === "desarrollador" ? "Desarrollador" : "Ventas"}
                     </span>
                   </td>
                   <td className="py-4 px-5 text-center">
@@ -212,6 +213,7 @@ export default function UsuariosPage() {
             <select name="rol" required defaultValue={editingUser?.rol || "ventas"} className="w-full p-3 rounded-xl bg-card border border-border focus:ring-2 focus:ring-mie-secondary outline-none">
               <option value="ventas">🧑‍💼 Equipo de Ventas (Estándar)</option>
               <option value="comercial">💼 Representante Comercial (Solo Ventas)</option>
+              <option value="desarrollador">💻 Desarrollador (Proyectos y Tareas)</option>
               <option value="admin">🛡️ Administrador General (Acceso Total)</option>
             </select>
             <p className="text-[10px] text-muted-foreground mt-1.5 ml-1">Comercial: solo ve leads, pipeline y compras. No ve propuestas técnicas ni reportes internos.</p>

@@ -31,6 +31,7 @@ export default function ProyectosPage() {
     const [searchQuery, setSearchQuery] = useState("");
     const [filterEstado, setFilterEstado] = useState<EstadoProyecto | "">("");
     const [filterCliente, setFilterCliente] = useState("");
+    const [filterDev, setFilterDev] = useState("");
     const [viewMode, setViewMode] = useState<"kanban" | "tarjetas" | "lista">("tarjetas");
     const [sortField, setSortField] = useState<SortField>("fecha");
     const [sortDir, setSortDir] = useState<SortDir>("desc");
@@ -49,6 +50,16 @@ export default function ProyectosPage() {
     const clientesUnicos = useMemo(() => {
         const set = new Set(proyectos.map(p => p.clienteNombre).filter(Boolean));
         return Array.from(set).sort();
+    }, [proyectos]);
+
+    const devsUnicos = useMemo(() => {
+        const map = new Map<string, string>();
+        proyectos.forEach((p) => {
+            if (p.desarrolladorEmail) {
+                map.set(p.desarrolladorEmail, p.desarrolladorNombre || p.desarrolladorEmail);
+            }
+        });
+        return Array.from(map.entries()).map(([email, nombre]) => ({ email, nombre }));
     }, [proyectos]);
 
     // Apply filters + sort
@@ -70,6 +81,7 @@ export default function ProyectosPage() {
 
         if (filterEstado) list = list.filter(p => p.estado === filterEstado);
         if (filterCliente) list = list.filter(p => p.clienteNombre === filterCliente);
+        if (filterDev) list = list.filter(p => p.desarrolladorEmail === filterDev);
         
         list.sort((a, b) => {
             let cmp = 0;
@@ -91,8 +103,8 @@ export default function ProyectosPage() {
         return { activos, pausados, errores };
     };
 
-    const hasActiveFilters = filterEstado !== "" || filterCliente !== "";
-    function clearFilters() { setFilterEstado(""); setFilterCliente(""); }
+    const hasActiveFilters = filterEstado !== "" || filterCliente !== "" || filterDev !== "";
+    function clearFilters() { setFilterEstado(""); setFilterCliente(""); setFilterDev(""); }
 
     const SORT_LABELS: Record<SortField, string> = { fecha: "Fecha", cliente: "Cliente", progreso: "Progreso" };
     function toggleSort(field: SortField) {
@@ -173,6 +185,16 @@ export default function ProyectosPage() {
                     <option value="">Todos los clientes</option>
                     {clientesUnicos.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
+                {devsUnicos.length > 0 && (
+                    <select
+                        value={filterDev}
+                        onChange={(e) => setFilterDev(e.target.value)}
+                        className="px-3 py-1.5 bg-card rounded-xl ring-1 ring-border text-xs outline-none focus:ring-mie-primary min-w-[140px]"
+                    >
+                        <option value="">Todos los devs</option>
+                        {devsUnicos.map(d => <option key={d.email} value={d.email}>{d.nombre}</option>)}
+                    </select>
+                )}
                 <div className="relative ml-auto" onClick={e => e.stopPropagation()}>
                     <button
                         onClick={() => setShowSortMenu(s => !s)}

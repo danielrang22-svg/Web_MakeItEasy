@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { verifyAuthRole } from '@/lib/auth';
 import { auditLog } from '@/lib/audit';
+import { recordProjectEvent } from '@/lib/notify';
 
 export async function PUT(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   try {
@@ -12,15 +13,34 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
     const body = await request.json();
     
     // Sanitize body to only allow safe fields
-    const { estado, notas, fechaEntregaEstimada, herramientasUsadas, githubRepo } = body;
+    const { estado, notas, fechaEntregaEstimada, herramientasUsadas, githubRepo, desarrolladorEmail, desarrolladorNombre } = body;
     const dataToUpdate: any = {};
     if (estado !== undefined) dataToUpdate.estado = estado;
     if (notas !== undefined) dataToUpdate.notas = notas;
     if (fechaEntregaEstimada !== undefined) dataToUpdate.fechaEntregaEstimada = fechaEntregaEstimada ? new Date(fechaEntregaEstimada) : null;
     if (herramientasUsadas !== undefined) dataToUpdate.herramientasUsadas = herramientasUsadas;
     if (githubRepo !== undefined) dataToUpdate.githubRepo = githubRepo;
+    if (desarrolladorEmail !== undefined) dataToUpdate.desarrolladorEmail = desarrolladorEmail || null;
+    if (desarrolladorNombre !== undefined) dataToUpdate.desarrolladorNombre = desarrolladorNombre || null;
 
     const updated = await prisma.proyecto.update({ where: { id }, data: dataToUpdate });
+
+    if (desarrolladorEmail !== undefined) {
+      await recordProjectEvent({
+        proyectoId: id,
+        autorNombre: auth.nombre,
+        autorEmail: auth.email,
+        entrada: desarrolladorEmail
+          ? `Desarrollador asignado actualizado a ${desarrolladorNombre || desarrolladorEmail}.`
+          : "Se removió la asignación de desarrollador del proyecto.",
+        webhookEvent: "proyecto.desarrollador_actualizado",
+        webhookData: {
+          proyectoTitulo: updated.titulo,
+          desarrolladorEmail: updated.desarrolladorEmail,
+          desarrolladorNombre: updated.desarrolladorNombre,
+        },
+      });
+    }
     
     // Pipeline triggers: sync lead stage with project state
     if (estado && updated.leadId) {

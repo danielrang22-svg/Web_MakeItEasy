@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Modal } from "@/components/ui/SharedUI";
 import { Tarea, useTareasStore } from "@/lib/state/tareasStore";
 import { Trash2, Send, Clock, User, Tag, Github, Flag, MessageSquare, Globe, FileText, UserCheck } from "lucide-react";
@@ -24,6 +24,14 @@ export default function TaskPanel({ task, onClose }: TaskPanelProps) {
   
   const [comentario, setComentario] = useState("");
   const [localComments, setLocalComments] = useState<any[]>(task.comentarios || []);
+  const [equipo, setEquipo] = useState<Array<{ id: string; nombre: string; email: string; rol: string }>>([]);
+
+  useEffect(() => {
+    fetch("/api/usuarios/equipo")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list) => { if (Array.isArray(list)) setEquipo(list); })
+      .catch(() => {});
+  }, []);
 
   const handleSave = async () => {
     await updateTarea(task.id, {
@@ -123,8 +131,22 @@ export default function TaskPanel({ task, onClose }: TaskPanelProps) {
 
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
           <div>
-            <label className="text-[10px] text-muted-foreground font-bold uppercase flex items-center gap-1 mb-1"><User size={10}/> Asignado (Email)</label>
-            <input type="text" value={asignadoEmail} onChange={e => setAsignadoEmail(e.target.value)} placeholder="email@usuario.com" className="w-full text-xs p-1.5 rounded bg-card border border-border outline-none"/>
+            <label className="text-[10px] text-muted-foreground font-bold uppercase flex items-center gap-1 mb-1"><User size={10}/> Asignado</label>
+            <select
+              value={asignadoEmail}
+              onChange={e => setAsignadoEmail(e.target.value)}
+              className="w-full text-xs p-1.5 rounded bg-card border border-border outline-none"
+            >
+              <option value="">Sin asignar</option>
+              {equipo.map((u) => (
+                <option key={u.id} value={u.email}>
+                  {u.nombre} ({u.rol})
+                </option>
+              ))}
+              {asignadoEmail && !equipo.some((u) => u.email === asignadoEmail) && (
+                <option value={asignadoEmail}>{asignadoEmail}</option>
+              )}
+            </select>
           </div>
           <div>
             <label className="text-[10px] text-muted-foreground font-bold uppercase flex items-center gap-1 mb-1"><Clock size={10}/> Estimado (pts)</label>

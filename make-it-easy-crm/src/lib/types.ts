@@ -183,6 +183,8 @@ export interface Proyecto {
   notas: string;
   herramientasUsadas: string | null;
   githubRepo?: string | null;
+  desarrolladorEmail?: string | null;
+  desarrolladorNombre?: string | null;
   portalToken?: string | null;
   portalActivo?: boolean;
   fechaCreacion: string;

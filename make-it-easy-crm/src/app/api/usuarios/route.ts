@@ -48,7 +48,14 @@ export async function POST(request: NextRequest) {
     }
 
     const hashed = await bcrypt.hash(password, 10);
-    const userRole = rol === "admin" ? "admin" : rol === "comercial" ? "comercial" : "ventas";
+    const userRole =
+      rol === "admin"
+        ? "admin"
+        : rol === "comercial"
+        ? "comercial"
+        : rol === "desarrollador"
+        ? "desarrollador"
+        : "ventas";
 
     const newUser = await prisma.usuario.create({
       data: {

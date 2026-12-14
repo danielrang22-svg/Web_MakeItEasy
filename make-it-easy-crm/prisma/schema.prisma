@@ -164,6 +164,8 @@ model Proyecto {
 
   herramientasUsadas String? // Comma separated list of tools (n8n, Make, Stripe, etc.)
   githubRepo         String? // e.g. "owner/repo"
+  desarrolladorEmail  String?
+  desarrolladorNombre String?
   portalToken        String? @unique
   portalActivo       Boolean @default(true)
 
@@ -336,7 +338,7 @@ model Usuario {
   email              String   @unique
   passwordHash       String?
   nombre             String
-  rol                String   @default("ventas") // "admin" | "ventas" | "comercial"
+  rol                String   @default("ventas") // "admin" | "ventas" | "comercial" | "desarrollador"
   activo             Boolean  @default(true)
   fechaCreacion      DateTime @default(now())
   fechaActualizacion DateTime @updatedAt

@@ -53,6 +53,7 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
 
     const [proyecto, setProyecto] = useState<Proyecto | null>(null);
     const [flows, setFlows] = useState<AutomationFlow[]>([]);
+    const [equipo, setEquipo] = useState<Array<{ id: string; nombre: string; email: string; rol: string }>>([]);
     const [toast, setToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
     const [isSaving, setIsSaving] = useState(false);
 
@@ -91,6 +92,10 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
         loadTareas(id);
         loadMilestones(id);
         fetchGastos(id);
+        fetch("/api/usuarios/equipo")
+            .then((r) => (r.ok ? r.json() : []))
+            .then((list) => { if (Array.isArray(list)) setEquipo(list); })
+            .catch(() => {});
     }, [id, loadProyectos, loadOrdenes, loadCotizaciones, loadTareas, loadMilestones, fetchGastos]);
 
     const projectGastos = gastos.filter(g => g.proyectoId === id);
@@ -649,8 +654,8 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                 </h2>
                                 <p className="text-xs text-muted-foreground mt-0.5">Control de versiones, PRs y commits para este proyecto</p>
                             </div>
-                            <div className="h-[400px]">
-                                <GitHubPanel githubRepo={proyecto.githubRepo || null} />
+                            <div className="h-[460px]">
+                                <GitHubPanel githubRepo={proyecto.githubRepo || null} proyectoId={proyecto.id} />
                             </div>
                         </div>
                     )}
@@ -680,6 +685,37 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
 
                 {/* Right Side (1 column) */}
                 <div className="space-y-6">
+                    {/* Developer Assignment */}
+                    <div className="bg-card ring-1 ring-border rounded-3xl p-5 shadow-sm">
+                        <h3 className="font-bold text-sm mb-2.5 flex items-center gap-2">
+                            <ShieldCheck size={16} className="text-mie-primary" /> Desarrollador asignado
+                        </h3>
+                        <select
+                            value={proyecto.desarrolladorEmail || ""}
+                            onChange={async (e) => {
+                                const email = e.target.value;
+                                const member = equipo.find((u) => u.email === email);
+                                try {
+                                    await updateProyecto(proyecto.id, {
+                                        desarrolladorEmail: email || null,
+                                        desarrolladorNombre: member ? member.nombre : null,
+                                    });
+                                    setToast({ message: member ? `Asignado a ${member.nombre}` : "Asignación removida", type: "success" });
+                                } catch {
+                                    setToast({ message: "Error al asignar desarrollador", type: "error" });
+                                }
+                            }}
+                            className="w-full px-3 py-2 bg-muted/40 border border-border rounded-xl text-xs outline-none focus:ring-2 focus:ring-mie-primary"
+                        >
+                            <option value="">Sin asignar</option>
+                            {equipo.map((u) => (
+                                <option key={u.id} value={u.email}>
+                                    {u.nombre} ({u.rol})
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
                     {/* Milestones Panel */}
                     <div className="h-[300px]">
                         <MilestonesView proyectoId={proyecto.id} />

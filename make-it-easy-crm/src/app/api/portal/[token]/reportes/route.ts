@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { recordProjectEvent } from "@/lib/notify";
 import {
   checkPortalRateLimit,
   mapEstadoCliente,
@@ -71,6 +72,20 @@ export async function POST(
           orderBy: { createdAt: "asc" },
           select: { id: true, autorNombre: true, cuerpo: true, createdAt: true },
         },
+      },
+    });
+
+    await recordProjectEvent({
+      proyectoId: proyecto.id,
+      autorNombre: data.reportadoPorNombre,
+      autorEmail: data.reportadoPorEmail || "cliente@portal.local",
+      entrada: `Cliente reportó ${data.tipo === "bug" ? "un Bug" : "un Ajuste"}: "${data.titulo}".`,
+      webhookEvent: "portal.reporte_creado",
+      webhookData: {
+        tareaId: created.id,
+        tipo: data.tipo,
+        prioridad: data.prioridad,
+        titulo: data.titulo,
       },
     });
 
