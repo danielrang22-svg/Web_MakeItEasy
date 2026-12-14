@@ -9,7 +9,7 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
 
     const { id } = await props.params;
     const body = await request.json();
-    const { rol, activo } = body;
+    const { rol, cargo, activo } = body;
 
     // Soft-lock prevention
     const targetUser = await prisma.usuario.findUnique({ where: { id } });
@@ -23,9 +23,10 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
       where: { id },
       data: {
         rol: rol !== undefined ? rol : targetUser.rol,
+        cargo: cargo !== undefined ? String(cargo).trim().slice(0, 120) : targetUser.cargo,
         activo: activo !== undefined ? activo : targetUser.activo
       },
-      select: { id: true, email: true, nombre: true, rol: true, activo: true }
+      select: { id: true, email: true, nombre: true, rol: true, cargo: true, activo: true }
     });
 
     return NextResponse.json(updated);

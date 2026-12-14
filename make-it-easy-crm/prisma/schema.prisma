@@ -339,6 +339,7 @@ model Usuario {
   passwordHash       String?
   nombre             String
   rol                String   @default("ventas") // "admin" | "ventas" | "comercial" | "desarrollador"
+  cargo              String   @default("")
   activo             Boolean  @default(true)
   fechaCreacion      DateTime @default(now())
   fechaActualizacion DateTime @updatedAt

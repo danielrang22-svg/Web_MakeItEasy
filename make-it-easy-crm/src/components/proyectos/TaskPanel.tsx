@@ -24,7 +24,7 @@ export default function TaskPanel({ task, onClose }: TaskPanelProps) {
   
   const [comentario, setComentario] = useState("");
   const [localComments, setLocalComments] = useState<any[]>(task.comentarios || []);
-  const [equipo, setEquipo] = useState<Array<{ id: string; nombre: string; email: string; rol: string }>>([]);
+  const [equipo, setEquipo] = useState<Array<{ id: string; nombre: string; email: string; rol: string; cargo?: string }>>([]);
 
   useEffect(() => {
     fetch("/api/usuarios/equipo")
@@ -140,7 +140,7 @@ export default function TaskPanel({ task, onClose }: TaskPanelProps) {
               <option value="">Sin asignar</option>
               {equipo.map((u) => (
                 <option key={u.id} value={u.email}>
-                  {u.nombre} ({u.rol})
+                  {u.nombre} ({u.cargo || u.rol})
                 </option>
               ))}
               {asignadoEmail && !equipo.some((u) => u.email === asignadoEmail) && (

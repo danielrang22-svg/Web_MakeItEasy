@@ -14,6 +14,7 @@ export async function GET(request: NextRequest) {
         email: true,
         nombre: true,
         rol: true,
+        cargo: true,
         activo: true,
         fechaCreacion: true,
       },
@@ -32,7 +33,11 @@ export async function POST(request: NextRequest) {
     if (!auth) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 
     const body = await request.json();
-    const { email, nombre, password, rol } = body;
+    const email = String(body.email || "").trim().toLowerCase();
+    const nombre = String(body.nombre || "").trim();
+    const password = String(body.password || "");
+    const rol = body.rol;
+    const cargo = typeof body.cargo === "string" ? body.cargo.trim().slice(0, 120) : "";
 
     if (!email || !nombre || !password) {
        return NextResponse.json({ error: "Email, nombre y contraseña requeridos" }, { status: 400 });
@@ -63,6 +68,7 @@ export async function POST(request: NextRequest) {
         nombre,
         passwordHash: hashed,
         rol: userRole,
+        cargo,
         activo: true
       },
       select: { id: true, email: true, nombre: true, rol: true, activo: true }

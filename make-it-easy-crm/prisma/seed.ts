@@ -9,40 +9,61 @@ async function main() {
   const adminPassword    = await bcrypt.hash('MakeItEasy2026!', 10);
   const comercialPassword = await bcrypt.hash('MakeItEasy2026!', 10);
 
-  // ── Daniel Rangel — Admin & Arquitecto de Procesos ──
+  // ── Daniel Rangel — CEO, Automatizador, Desarrollador y Arquitecto de Procesos ──
   await prisma.usuario.upsert({
     where: { email: 'daniel.makeiteasy@gmail.com' },
-    update: { passwordHash: adminPassword, rol: 'admin', activo: true },
+    update: {
+      nombre: 'Daniel Rangel López',
+      passwordHash: adminPassword,
+      rol: 'admin',
+      cargo: 'CEO, Automatizador, Desarrollador y Arquitecto de Procesos',
+      activo: true,
+    },
     create: {
       email: 'daniel.makeiteasy@gmail.com',
       nombre: 'Daniel Rangel López',
       rol: 'admin',
+      cargo: 'CEO, Automatizador, Desarrollador y Arquitecto de Procesos',
       passwordHash: adminPassword,
       activo: true,
     },
   });
 
-  // ── Cristian Cuéllar — Admin & Desarrollo ──
+  // ── Cristian Cuéllar — Automatizador y Desarrollador ──
   await prisma.usuario.upsert({
     where: { email: 'cristian.makeiteasy@gmail.com' },
-    update: { passwordHash: adminPassword, rol: 'admin', activo: true },
+    update: {
+      nombre: 'Cristian Cuéllar',
+      passwordHash: adminPassword,
+      rol: 'admin',
+      cargo: 'Automatizador y Desarrollador',
+      activo: true,
+    },
     create: {
       email: 'cristian.makeiteasy@gmail.com',
       nombre: 'Cristian Cuéllar',
       rol: 'admin',
+      cargo: 'Automatizador y Desarrollador',
       passwordHash: adminPassword,
       activo: true,
     },
   });
 
-  // ── Luis Ramírez — Comercial (solo ventas, sin acceso a propuestas técnicas) ──
+  // ── Luis Ramírez — CEO y Comercial (acceso total) ──
   await prisma.usuario.upsert({
     where: { email: 'luis.makeiteasy@gmail.com' },
-    update: { passwordHash: comercialPassword, rol: 'comercial', activo: true },
+    update: {
+      nombre: 'Luis Ramírez',
+      passwordHash: comercialPassword,
+      rol: 'admin',
+      cargo: 'CEO y Comercial',
+      activo: true,
+    },
     create: {
       email: 'luis.makeiteasy@gmail.com',
       nombre: 'Luis Ramírez',
-      rol: 'comercial',
+      rol: 'admin',
+      cargo: 'CEO y Comercial',
       passwordHash: comercialPassword,
       activo: true,
     },
@@ -84,10 +105,10 @@ async function main() {
   console.log('✅ Seed ejecutado satisfactoriamente');
   console.log('');
   console.log('👥 Usuarios creados:');
-  console.log('  📧 daniel.makeiteasy@gmail.com  | Rol: admin      | Pass: MakeItEasy2026!');
-  console.log('  📧 cristian.makeiteasy@gmail.com | Rol: admin      | Pass: MakeItEasy2026!');
-  console.log('  📧 luis.makeiteasy@gmail.com     | Rol: comercial  | Pass: MakeItEasy2026!');
-  console.log('  📧 admin@makeiteasycol.com       | Rol: admin      | Pass: MakeItEasy2026!');
+  console.log('  📧 daniel.makeiteasy@gmail.com   | Rol: admin | CEO, Automatizador, Desarrollador y Arquitecto de Procesos');
+  console.log('  📧 cristian.makeiteasy@gmail.com | Rol: admin | Automatizador y Desarrollador');
+  console.log('  📧 luis.makeiteasy@gmail.com     | Rol: admin | CEO y Comercial');
+  console.log('  📧 admin@makeiteasycol.com       | Rol: admin | Administrador');
   console.log('');
   console.log('⚠️  IMPORTANTE: Cambia las contraseñas en Ajustes > Usuarios tras el primer login.');
 }

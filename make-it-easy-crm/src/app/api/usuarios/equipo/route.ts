@@ -21,6 +21,7 @@ export async function GET(request: NextRequest) {
         nombre: true,
         email: true,
         rol: true,
+        cargo: true,
       },
       orderBy: [{ nombre: "asc" }],
     });

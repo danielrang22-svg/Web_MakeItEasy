@@ -53,7 +53,7 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
 
     const [proyecto, setProyecto] = useState<Proyecto | null>(null);
     const [flows, setFlows] = useState<AutomationFlow[]>([]);
-    const [equipo, setEquipo] = useState<Array<{ id: string; nombre: string; email: string; rol: string }>>([]);
+    const [equipo, setEquipo] = useState<Array<{ id: string; nombre: string; email: string; rol: string; cargo?: string }>>([]);
     const [toast, setToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
     const [isSaving, setIsSaving] = useState(false);
 
@@ -716,7 +716,7 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                             <option value="">Sin asignar</option>
                             {equipo.map((u) => (
                                 <option key={u.id} value={u.email}>
-                                    {u.nombre} ({u.rol})
+                                    {u.nombre} ({u.cargo || u.rol})
                                 </option>
                             ))}
                         </select>
