@@ -229,22 +229,22 @@ export default function PortalClienteReportesPage({
   const doneCount = data.reportes.filter((r) => r.estado === "COMPLETADO").length;
 
   return (
-    <div className="min-h-screen bg-[#080B11] text-slate-100 py-8 px-4 sm:px-6">
-      <div className="max-w-4xl mx-auto space-y-6">
+    <div className="min-h-screen bg-[#080B11] text-slate-100 py-5 sm:py-8 px-3 sm:px-6 overflow-x-hidden">
+      <div className="max-w-4xl mx-auto space-y-5 sm:space-y-6">
         {/* Header */}
-        <div className="bg-[#111622] border border-slate-800 rounded-3xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
+        <div className="bg-[#111622] border border-slate-800 rounded-3xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="min-w-0">
             <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-mie-primary bg-mie-primary/10 px-2.5 py-1 rounded-full mb-2">
               <Sparkles size={12} /> Portal de Ajustes y Bugs · Make It Easy
             </div>
-            <h1 className="text-2xl font-bold text-white">{data.proyecto.titulo}</h1>
-            <p className="text-sm text-slate-400 mt-0.5">
+            <h1 className="text-xl sm:text-2xl font-bold text-white break-words">{data.proyecto.titulo}</h1>
+            <p className="text-sm text-slate-400 mt-0.5 break-words">
               Cliente: <span className="text-slate-200 font-medium">{data.proyecto.clienteNombre}</span>
             </p>
           </div>
           <button
             onClick={() => setShowForm((v) => !v)}
-            className="px-4 py-2.5 rounded-xl bg-mie-primary hover:bg-mie-primary/90 text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors shrink-0"
+            className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-mie-primary hover:bg-mie-primary/90 text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors shrink-0"
           >
             {showForm ? <X size={16} /> : <Plus size={16} />}
             {showForm ? "Cerrar formulario" : "Reportar Ajuste / Bug"}
@@ -253,7 +253,7 @@ export default function PortalClienteReportesPage({
 
         {/* Form */}
         {showForm && (
-          <div className="bg-[#111622] border border-slate-800 rounded-3xl p-6">
+          <div className="bg-[#111622] border border-slate-800 rounded-3xl p-4 sm:p-6">
             <h2 className="text-base font-bold text-white mb-4">Nuevo Reporte</h2>
             <ReporteForm
               uploadEndpoint={`/api/portal/${token}/upload`}
@@ -352,7 +352,7 @@ export default function PortalClienteReportesPage({
                         </span>
                       )}
                     </div>
-                    <h3 className="text-sm font-bold text-white truncate">{rep.titulo}</h3>
+                    <h3 className="text-sm font-bold text-white break-words">{rep.titulo}</h3>
                     <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
                       <span>Por {rep.reportadoPorNombre || "Equipo"}</span>
                       <span>{new Date(rep.createdAt).toLocaleDateString()}</span>
@@ -377,8 +377,8 @@ export default function PortalClienteReportesPage({
 
       {/* Detail Modal */}
       {selected && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#111622] border border-slate-800 rounded-3xl max-w-2xl w-full max-h-[88vh] overflow-y-auto p-6 space-y-5">
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+          <div className="bg-[#111622] border border-slate-800 rounded-2xl sm:rounded-3xl max-w-2xl w-full max-h-[92vh] sm:max-h-[88vh] overflow-y-auto p-4 sm:p-6 space-y-5">
             <div className="flex items-start justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
@@ -399,7 +399,7 @@ export default function PortalClienteReportesPage({
                     {selected.estadoCliente.label}
                   </span>
                 </div>
-                <h2 className="text-lg font-bold text-white">{selected.titulo}</h2>
+                <h2 className="text-base sm:text-lg font-bold text-white break-words">{selected.titulo}</h2>
                 <p className="text-xs text-slate-400">
                   Reportado por {selected.reportadoPorNombre || "Equipo"} el{" "}
                   {new Date(selected.createdAt).toLocaleString()}
@@ -414,14 +414,14 @@ export default function PortalClienteReportesPage({
             </div>
 
             {selected.urlReferencia && (
-              <div className="flex items-center gap-2 text-xs text-slate-300 bg-slate-900/70 border border-slate-800 rounded-xl px-3 py-2">
+              <div className="flex items-center gap-2 text-xs text-slate-300 bg-slate-900/70 border border-slate-800 rounded-xl px-3 py-2 min-w-0">
                 <Globe size={14} className="text-mie-primary shrink-0" />
-                <span className="truncate">{selected.urlReferencia}</span>
+                <span className="break-all">{selected.urlReferencia}</span>
               </div>
             )}
 
             {selected.descripcion && (
-              <div className="text-sm text-slate-200 whitespace-pre-wrap bg-slate-900/50 border border-slate-800 rounded-2xl p-4">
+              <div className="text-sm text-slate-200 whitespace-pre-wrap break-words bg-slate-900/50 border border-slate-800 rounded-2xl p-4">
                 {selected.descripcion}
               </div>
             )}

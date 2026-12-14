@@ -132,28 +132,28 @@ export default function ReporteForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3">
         <button
           type="button"
           onClick={() => setTipo("ajuste")}
-          className={`flex items-center justify-center gap-2 p-3 rounded-xl border text-sm font-bold transition-all ${
+          className={`flex items-center justify-center gap-1.5 sm:gap-2 p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm font-bold transition-all ${
             tipo === "ajuste"
               ? "bg-amber-500/15 border-amber-500 text-amber-400"
               : "bg-muted/30 border-border text-muted-foreground hover:text-foreground"
           }`}
         >
-          <Wrench size={16} /> Ajuste / Cambio
+          <Wrench size={15} /> Ajuste / Cambio
         </button>
         <button
           type="button"
           onClick={() => setTipo("bug")}
-          className={`flex items-center justify-center gap-2 p-3 rounded-xl border text-sm font-bold transition-all ${
+          className={`flex items-center justify-center gap-1.5 sm:gap-2 p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm font-bold transition-all ${
             tipo === "bug"
               ? "bg-rose-500/15 border-rose-500 text-rose-400"
               : "bg-muted/30 border-border text-muted-foreground hover:text-foreground"
           }`}
         >
-          <Bug size={16} /> Bug / Error
+          <Bug size={15} /> Bug / Error
         </button>
       </div>
 

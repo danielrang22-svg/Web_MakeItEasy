@@ -102,7 +102,7 @@ export default function UsuariosPage() {
 
   return (
     <div className="px-5 pb-32">
-      <div className="mt-4 mb-4 flex items-center justify-between">
+      <div className="mt-4 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold flex items-center gap-2">
             <ShieldAlert size={24} className="text-red-500" />
@@ -114,7 +114,7 @@ export default function UsuariosPage() {
         </div>
         <button 
           onClick={() => { setEditingUser(null); setShowForm(true); }}
-          className="bg-mie-secondary text-white px-4 py-2 rounded-xl font-bold text-sm flex items-center gap-1 shadow-sm hover:opacity-90 transition-opacity"
+          className="w-full sm:w-auto justify-center bg-mie-secondary text-white px-4 py-2 rounded-xl font-bold text-sm flex items-center gap-1 shadow-sm hover:opacity-90 transition-opacity"
         >
           <Plus size={16} /> Nuevo Usuario
         </button>

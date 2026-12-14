@@ -121,8 +121,8 @@ export default function ProyectosPage() {
     }
 
     return (
-        <div className="px-5 pb-32" onClick={() => setShowSortMenu(false)}>
-            <div className="mt-4 mb-4 flex items-center justify-between">
+        <div className="px-1 sm:px-5 pb-32" onClick={() => setShowSortMenu(false)}>
+            <div className="mt-4 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                     <h2 className="text-2xl font-bold flex items-center gap-2">
                         <FolderKanban size={24} className="text-mie-primary" />
@@ -131,16 +131,16 @@ export default function ProyectosPage() {
                     <p className="text-muted-foreground text-sm mt-1">{filtered.length} proyectos en esta vista</p>
                 </div>
                 
-                <div className="flex bg-muted p-1 rounded-xl">
+                <div className="flex bg-muted p-1 rounded-xl w-full sm:w-auto">
                     <button 
                         onClick={() => setViewContext("activos")} 
-                        className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${viewContext === "activos" ? "bg-card shadow-sm text-mie-primary" : "text-muted-foreground hover:text-foreground"}`}
+                        className={`flex-1 sm:flex-initial px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all ${viewContext === "activos" ? "bg-card shadow-sm text-mie-primary" : "text-muted-foreground hover:text-foreground"}`}
                     >
                         Activos (Dev)
                     </button>
                     <button 
                         onClick={() => setViewContext("historial")} 
-                        className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${viewContext === "historial" ? "bg-card shadow-sm text-mie-secondary" : "text-muted-foreground hover:text-foreground"}`}
+                        className={`flex-1 sm:flex-initial px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all ${viewContext === "historial" ? "bg-card shadow-sm text-mie-secondary" : "text-muted-foreground hover:text-foreground"}`}
                     >
                         Soporte & Mantenimiento
                     </button>
@@ -380,7 +380,7 @@ export default function ProyectosPage() {
                        const cols = filtered.filter(p => p.estado === estado);
                        const estilo = ESTADO_PROYECTO_STYLES[estado];
                        return (
-                           <div key={estado} className="min-w-[320px] max-w-[320px] bg-muted/20 rounded-3xl p-3 snap-start ring-1 ring-border/50 flex flex-col h-[calc(100vh-280px)]">
+                           <div key={estado} className="min-w-[270px] sm:min-w-[320px] max-w-[85vw] sm:max-w-[320px] bg-muted/20 rounded-3xl p-3 snap-start ring-1 ring-border/50 flex flex-col h-[calc(100vh-280px)]">
                                <h3 className="font-bold text-sm mb-3 uppercase flex items-center justify-between px-1">
                                    <span className={`flex items-center gap-1.5 ${estilo?.text}`}>
                                        {estilo?.icon} {estado}

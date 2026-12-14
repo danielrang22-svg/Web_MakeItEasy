@@ -123,7 +123,7 @@ export default function ReportesClientePanel({
   };
 
   return (
-    <div className="bg-card ring-1 ring-border rounded-3xl p-6 shadow-sm space-y-6 min-h-[500px]">
+    <div className="bg-card ring-1 ring-border rounded-3xl p-4 sm:p-6 shadow-sm space-y-6 min-h-[500px]">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -163,7 +163,7 @@ export default function ReportesClientePanel({
             )}
           </div>
           {proyecto.portalToken ? (
-            <p className="text-xs text-muted-foreground truncate font-mono">{portalUrl}</p>
+            <p className="text-xs text-muted-foreground break-all sm:truncate font-mono">{portalUrl}</p>
           ) : (
             <p className="text-xs text-muted-foreground">
               Genera un enlace único para que el cliente pueda subir ajustes y bugs con capturas sin crear cuenta.
@@ -329,7 +329,7 @@ export default function ReportesClientePanel({
                       </span>
                     )}
                   </div>
-                  <p className="text-sm font-bold truncate">{rep.titulo}</p>
+                  <p className="text-sm font-bold break-words">{rep.titulo}</p>
                   <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
                     <span>{new Date(rep.createdAt).toLocaleDateString()}</span>
                     {rep.urlReferencia && (
