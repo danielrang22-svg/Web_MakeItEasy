@@ -7,12 +7,14 @@ interface ImportQuoteModalProps {
     onClose: () => void;
     empresas: string[];
     contactos: { nombre: string; empresa: string }[];
+    defaultEmpresa?: string;
+    defaultContacto?: string;
     onImportSuccess: (data: any) => void;
 }
 
-export default function ImportQuoteModal({ isOpen, onClose, empresas, contactos, onImportSuccess }: ImportQuoteModalProps) {
-    const [empresa, setEmpresa] = useState("");
-    const [contacto, setContacto] = useState("");
+export default function ImportQuoteModal({ isOpen, onClose, empresas, contactos, defaultEmpresa = "", defaultContacto = "", onImportSuccess }: ImportQuoteModalProps) {
+    const [empresa, setEmpresa] = useState(defaultEmpresa);
+    const [contacto, setContacto] = useState(defaultContacto);
     const [estado, setEstado] = useState("BORRADOR");
     const [file, setFile] = useState<File | null>(null);
     const [isDragging, setIsDragging] = useState(false);
