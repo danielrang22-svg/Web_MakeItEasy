@@ -47,8 +47,8 @@ export async function POST(request: NextRequest) {
     const comentario = await prisma.comentarioTarea.create({
       data: {
         tareaId,
-        autorNombre: autorNombre || 'Usuario',
-        autorEmail: autorEmail || 'user@example.com',
+        autorNombre: autorNombre || auth.nombre || 'Equipo Make It Easy',
+        autorEmail: autorEmail || auth.email || 'equipo@makeiteasycol.com',
         cuerpo,
         githubCommentId
       },

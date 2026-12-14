@@ -53,11 +53,17 @@ export async function POST(request: NextRequest) {
       proyectoId, parentId, milestoneId, titulo, descripcion,
       tipo, estado, prioridad, asignadoEmail, estimado,
       githubBranch, fechaLimite, etiquetas,
+      origen, reportadoPorNombre, reportadoPorEmail, urlReferencia, evidenciasJson,
     } = body;
 
     if (!proyectoId || !titulo) {
       return NextResponse.json({ error: 'proyectoId y titulo son requeridos' }, { status: 400 });
     }
+
+    const safeOrigen =
+      origen === 'COMERCIAL' || origen === 'CLIENTE' || origen === 'INTERNO'
+        ? origen
+        : 'INTERNO';
 
     const tarea = await prisma.tarea.create({
       data: {
@@ -69,6 +75,11 @@ export async function POST(request: NextRequest) {
         tipo: tipo || 'development',
         estado: estado || 'PENDIENTE',
         prioridad: typeof prioridad === 'number' ? prioridad : 0,
+        origen: safeOrigen,
+        reportadoPorNombre: reportadoPorNombre || (safeOrigen === 'COMERCIAL' ? auth.nombre : null),
+        reportadoPorEmail: reportadoPorEmail || (safeOrigen === 'COMERCIAL' ? auth.email : null),
+        urlReferencia: urlReferencia || null,
+        evidenciasJson: evidenciasJson || null,
         asignadoEmail: asignadoEmail || null,
         estimado: estimado ? Number(estimado) : null,
         githubBranch: githubBranch || null,

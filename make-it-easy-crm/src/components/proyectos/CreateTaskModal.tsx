@@ -12,7 +12,7 @@ export default function CreateTaskModal({ proyectoId, onClose }: CreateTaskModal
   
   const [titulo, setTitulo] = useState("");
   const [descripcion, setDescripcion] = useState("");
-  const [tipo, setTipo] = useState<"product"|"development"|"bug">("development");
+  const [tipo, setTipo] = useState<"product"|"development"|"bug"|"ajuste">("development");
   const [prioridad, setPrioridad] = useState("0");
   const [milestoneId, setMilestoneId] = useState("");
   const [estimado, setEstimado] = useState("");
@@ -81,6 +81,7 @@ export default function CreateTaskModal({ proyectoId, onClose }: CreateTaskModal
             <select value={tipo} onChange={e => setTipo(e.target.value as any)} className="w-full text-xs p-2 rounded-lg bg-muted border border-border outline-none">
               <option value="development">Desarrollo (Técnica)</option>
               <option value="product">Producto (Historia)</option>
+              <option value="ajuste">Ajuste / Cambio</option>
               <option value="bug">Bug</option>
             </select>
           </div>

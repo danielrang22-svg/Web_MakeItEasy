@@ -27,6 +27,7 @@ import GastosPanel from "@/components/proyectos/GastosPanel";
 import IngresosPanel from "@/components/proyectos/IngresosPanel";
 import InvoiceModal from "@/components/proyectos/InvoiceModal";
 import DocumentosPanel from "@/components/proyectos/DocumentosPanel";
+import ReportesClientePanel from "@/components/proyectos/ReportesClientePanel";
 import { useGastosStore } from "@/lib/state/gastosStore";
 
 const ESTADO_PROYECTO_STYLES: Record<EstadoProyecto, { bg: string; text: string; label: string }> = {
@@ -56,7 +57,7 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
     const [isSaving, setIsSaving] = useState(false);
 
     // View tabs
-    const [activeTab, setActiveTab] = useState<"tasks" | "flows" | "github" | "bitacora" | "finanzas" | "documentos">("tasks");
+    const [activeTab, setActiveTab] = useState<"tasks" | "reportes" | "flows" | "github" | "bitacora" | "finanzas" | "documentos">("tasks");
     const [taskViewMode, setTaskViewMode] = useState<"board" | "list">("board");
 
     // Gastos store
@@ -452,6 +453,17 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                     <LayoutList size={16}/> Tablero de Tareas
                 </button>
                 <button 
+                    onClick={() => setActiveTab("reportes")}
+                    className={`pb-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-colors ${activeTab === "reportes" ? "border-mie-primary text-mie-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                >
+                    <Wrench size={16}/> Ajustes y Bugs
+                    {tareas.filter(t => (t.origen === "CLIENTE" || t.origen === "COMERCIAL" || t.tipo === "bug" || t.tipo === "ajuste") && t.estado !== "COMPLETADO").length > 0 && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-500">
+                            {tareas.filter(t => (t.origen === "CLIENTE" || t.origen === "COMERCIAL" || t.tipo === "bug" || t.tipo === "ajuste") && t.estado !== "COMPLETADO").length}
+                        </span>
+                    )}
+                </button>
+                <button 
                     onClick={() => setActiveTab("flows")}
                     className={`pb-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-colors ${activeTab === "flows" ? "border-mie-primary text-mie-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
                 >
@@ -547,6 +559,14 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                 </div>
                             )}
                         </div>
+                    )}
+
+                    {activeTab === "reportes" && (
+                        <ReportesClientePanel
+                            proyecto={proyecto}
+                            onProyectoUpdated={(patch) => setProyecto((prev) => (prev ? { ...prev, ...patch } : prev))}
+                            onTaskClick={(t) => setSelectedTask(t)}
+                        />
                     )}
 
                     {activeTab === "flows" && (

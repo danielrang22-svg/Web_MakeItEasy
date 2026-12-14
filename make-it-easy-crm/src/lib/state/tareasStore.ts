@@ -7,9 +7,14 @@ export interface Tarea {
   milestoneId: string | null;
   titulo: string;
   descripcion: string | null;
-  tipo: "product" | "development" | "bug";
+  tipo: "product" | "development" | "bug" | "ajuste";
   estado: "BACKLOG" | "PENDIENTE" | "EN_PROGRESO" | "REVISION" | "QA" | "COMPLETADO";
   prioridad: number; // 0=none, 1=low, 2=medium, 3=high, 4=urgent
+  origen?: "INTERNO" | "COMERCIAL" | "CLIENTE";
+  reportadoPorNombre?: string | null;
+  reportadoPorEmail?: string | null;
+  urlReferencia?: string | null;
+  evidenciasJson?: string | null;
   asignadoEmail: string | null;
   estimado: number | null;
   githubBranch: string | null;

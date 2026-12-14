@@ -4,7 +4,9 @@
 
 | Fecha | Archivo | Tema | Resultado |
 |---|---|---|---|
-| 2026-12-01 17:59 | 2026-12-01_1759_telefonos-google.md | Teléfonos del Radar: web + Google Places | Código listo y verificado; pendiente habilitar Places API (New) |
+| 2026-12-14 10:06 | 2026-12-14_1006_portal-ajustes-proyectos.md | Portal público y panel CRM de Ajustes y Bugs por proyecto | Implementado en rama `feature/portal-ajustes-proyectos`; tests 75/75 |
+| 2026-12-01 19:05 | 2026-12-01_1905_lista-prospeccion.md | Lista de prospección exportable (16 columnas) y cuotas con cuenta atrás | Desplegado (PR #20) y verificado |
+| 2026-12-01 17:59 | 2026-12-01_1759_telefonos-google.md | Teléfonos del Radar: web + Google Places | Desplegado (PR #18/#19); probado con Dentales Estudio (+57 310 322 9348) |
 | 2026-12-01 17:22 | 2026-12-01_1722_radar-reactivado.md | Radar caído en crm.makeiteasycol.com (404): PM2 + nginx | Reactivado y verificado (login 200, /radar 307, APIs 401) |
 | 2026-11-18 18:15 | 2026-11-18_1815_impeccable-piloto.md | Piloto Impeccable: PRODUCT/DESIGN, accesibilidad y nav | Cambios locales, sin commit |
 | 2026-11-17 14:26 | 2026-11-17_1426_radar-web-deficiente.md | Radar 2.0: web, radio, WhatsApp, competencia, cotización, SEO y E-E-A-T | Desplegado (PR #7-#17) y verificado |
