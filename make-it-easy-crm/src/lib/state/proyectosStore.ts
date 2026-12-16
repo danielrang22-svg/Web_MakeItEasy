@@ -20,7 +20,7 @@ interface ProyectosState {
   loadProyectos: () => Promise<void>;
   loadOrdenes: () => Promise<void>; // Loads flows from /api/flows
   loadCotizaciones: () => Promise<void>;
-  generarDesdeCotizacion: (cotizacion: Cotizacion, dev?: { email: string; nombre: string }) => Promise<Proyecto | undefined>;
+  generarDesdeCotizacion: (cotizacion: Cotizacion, dev?: { email: string; nombre: string }, localPath?: string | null) => Promise<Proyecto | undefined>;
   updateProyecto: (id: string, data: ProyectoUpdateData) => Promise<void>;
   deleteProyecto: (id: string) => Promise<void>;
   updateOrdenProduccion: (id: string, data: AutomationFlowUpdateData) => Promise<void>; // Keeps name to minimize imports refactor
@@ -59,7 +59,7 @@ export const useProyectosStore = create<ProyectosState>((set, get) => ({
     } catch { set({ error: "Error de conexión al cargar cotizaciones." }); }
   },
 
-  generarDesdeCotizacion: async (cotizacion: Cotizacion, dev?: { email: string; nombre: string }) => {
+  generarDesdeCotizacion: async (cotizacion: Cotizacion, dev?: { email: string; nombre: string }, localPath?: string | null) => {
     set({ error: null });
     const { proyectos } = get();
     const existing = proyectos.find(p => p.cotizacionId === cotizacion.id);
@@ -80,6 +80,7 @@ export const useProyectosStore = create<ProyectosState>((set, get) => ({
         herramientasUsadas: "n8n, Make, OpenAI, Stripe",
         desarrolladorEmail: dev?.email || null,
         desarrolladorNombre: dev?.nombre || null,
+        localPath: localPath || null,
       };
 
       const resP = await fetch("/api/proyectos", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(proyectoCreate) });

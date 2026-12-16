@@ -1,5 +1,49 @@
 import { NextRequest, NextResponse } from "next/server";
+import { verifyAuthRole } from "@/lib/auth";
 import { buildInitialPlanMarkdown } from "@/lib/github/planTemplate";
+
+export async function GET(req: NextRequest) {
+    const auth = await verifyAuthRole(req);
+    if (!auth) {
+        return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+    }
+
+    const token = process.env.GITHUB_TOKEN;
+    if (!token) {
+        return NextResponse.json({ error: "No se configuró GITHUB_TOKEN en el servidor." }, { status: 500 });
+    }
+
+    try {
+        const res = await fetch(
+            "https://api.github.com/user/repos?sort=updated&per_page=100&affiliation=owner,collaborator,organization_member",
+            {
+                headers: {
+                    "Authorization": `token ${token}`,
+                    "Accept": "application/vnd.github.v3+json",
+                },
+            }
+        );
+
+        if (!res.ok) {
+            return NextResponse.json({ error: "No se pudieron listar los repositorios de GitHub." }, { status: res.status });
+        }
+
+        const repos = await res.json();
+        const mapped = Array.isArray(repos)
+            ? repos.map((r: any) => ({
+                  full_name: r.full_name,
+                  name: r.name,
+                  private: Boolean(r.private),
+                  html_url: r.html_url,
+              }))
+            : [];
+
+        return NextResponse.json(mapped);
+    } catch (error) {
+        console.error("GET /api/github/repos error:", error);
+        return NextResponse.json({ error: "Error consultando GitHub" }, { status: 500 });
+    }
+}
 
 export async function POST(req: NextRequest) {
     try {
