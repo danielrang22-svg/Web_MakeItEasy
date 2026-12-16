@@ -1,0 +1,31 @@
+import { NextRequest, NextResponse } from "next/server";
+import prisma from "@/lib/prisma";
+import { verifyAuthRole } from "@/lib/auth";
+
+/**
+ * GET /api/admin/health
+ * Returns boolean configuration flags (never secret values) for admin diagnostics.
+ */
+export async function GET(request: NextRequest) {
+  const auth = await verifyAuthRole(request, ["admin"]);
+  if (!auth) {
+    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  }
+
+  const aiActive = await prisma.aiConnection.count().catch(() => 0);
+
+  return NextResponse.json({
+    githubToken: Boolean(process.env.GITHUB_TOKEN),
+    githubWebhookSecret: Boolean(process.env.GITHUB_WEBHOOK_SECRET),
+    appUrlConfigured: Boolean(
+      process.env.NEXT_PUBLIC_APP_URL &&
+        !process.env.NEXT_PUBLIC_APP_URL.includes("localhost")
+    ),
+    appUrl: process.env.NEXT_PUBLIC_APP_URL || null,
+    openaiEnvOrDb: Boolean(process.env.OPENAI_API_KEY || aiActive > 0),
+    pagespeedKey: Boolean(process.env.PAGESPEED_API_KEY),
+    googlePlacesKey: Boolean(process.env.GOOGLE_PLACES_API_KEY),
+    notifyWebhook: Boolean(process.env.NOTIFY_WEBHOOK_URL),
+    localProjectsDir: Boolean(process.env.LOCAL_PROJECTS_DIR),
+  });
+}

@@ -45,6 +45,25 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     // Audit log
     auditLog("SIGN_CONTRACT", id, `Client: ${nombreFirmante} (${cedulaFirmante}) IP: ${ipFirma}`);
 
+    // Sync signed contract -> Cotizacion (APROBADA_CLIENTE) & Lead (ACEPTADO)
+    if (updatedContrato.cotizacionId) {
+      const cot = await prisma.cotizacion.update({
+        where: { id: updatedContrato.cotizacionId },
+        data: { estado: "APROBADA_CLIENTE" },
+        select: { leadId: true },
+      }).catch(() => null);
+
+      if (cot?.leadId) {
+        await prisma.lead.updateMany({
+          where: {
+            id: cot.leadId,
+            etapa: { in: ["NUEVO", "CONTACTADO", "PROPUESTA"] },
+          },
+          data: { etapa: "ACEPTADO" },
+        }).catch(() => {});
+      }
+    }
+
     // If the contract is signed, let's automatically associate/create the project or update project if it exists.
     // If a project exists, we can add a bitacora note that the contract was signed.
     if (updatedContrato.proyectoId) {

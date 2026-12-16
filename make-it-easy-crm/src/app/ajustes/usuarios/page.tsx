@@ -72,13 +72,21 @@ export default function UsuariosPage() {
 
     try {
       if (editingUser) {
+        const payload: Record<string, unknown> = { rol: data.rol, cargo: data.cargo };
+        if (typeof data.password === "string" && data.password.trim().length > 0) {
+          payload.password = data.password;
+        }
         const res = await fetch(`/api/usuarios/${editingUser.id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ rol: data.rol, cargo: data.cargo })
+          body: JSON.stringify(payload)
         });
-        if (!res.ok) throw new Error();
-        setToast({ message: "Rol actualizado correctamente", type: "success" });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          setToast({ message: err.error || "Error actualizando usuario", type: "error" });
+          return;
+        }
+        setToast({ message: "Usuario actualizado correctamente", type: "success" });
       } else {
         const res = await fetch("/api/usuarios", {
           method: "POST",
@@ -216,6 +224,16 @@ export default function UsuariosPage() {
             <label className="block text-xs font-bold uppercase text-muted-foreground mb-1">Cargo / Especialidad</label>
             <input name="cargo" type="text" defaultValue={editingUser?.cargo || ""} placeholder="Ej: CEO, Automatizador y Desarrollador" className="w-full p-3 rounded-xl bg-card border border-border focus:ring-2 focus:ring-mie-secondary outline-none" />
           </div>
+
+          {editingUser && (
+            <div>
+              <label className="block text-xs font-bold uppercase text-muted-foreground mb-1">Nueva Contraseña (opcional)</label>
+              <div className="relative">
+                <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <input name="password" type="password" minLength={8} className="w-full pl-9 p-3 rounded-xl bg-card border border-border focus:ring-2 focus:ring-mie-secondary outline-none" placeholder="Dejar vacío para no cambiar" />
+              </div>
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-bold uppercase text-muted-foreground mb-1">Nivel de Acceso (Rol)</label>
