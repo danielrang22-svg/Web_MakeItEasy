@@ -71,11 +71,11 @@ export default function CotizacionesPage() {
 
     // Initializing Project Modal
     const [initProjectCot, setInitProjectCot] = useState<Cotizacion | null>(null);
-    const [githubMode, setGithubMode] = useState<"skip" | "create" | "link">("skip");
+    const [githubMode, setGithubMode] = useState<"create" | "link">("create");
     const [githubRepoVisibility, setGithubRepoVisibility] = useState<"private" | "public">("private");
     const [existingGithubRepo, setExistingGithubRepo] = useState("");
     const [githubReposList, setGithubReposList] = useState<Array<{ full_name: string; private: boolean }>>([]);
-    const [localFolderMode, setLocalFolderMode] = useState<"skip" | "existing" | "create">("skip");
+    const [localFolderMode, setLocalFolderMode] = useState<"existing" | "create">("create");
     const [existingLocalPath, setExistingLocalPath] = useState("");
     const [driveMode, setDriveMode] = useState<"create" | "link">("create");
     const [existingDriveUrl, setExistingDriveUrl] = useState("");
@@ -243,9 +243,9 @@ export default function CotizacionesPage() {
     function openInitProject(cot: Cotizacion) {
         setInitProjectCot(cot);
         setGithubRepoVisibility("private");
-        setGithubMode("skip");
+        setGithubMode("create");
         setExistingGithubRepo("");
-        setLocalFolderMode("skip");
+        setLocalFolderMode("create");
         setExistingLocalPath("");
         setDriveMode("create");
         setExistingDriveUrl("");
@@ -275,8 +275,7 @@ export default function CotizacionesPage() {
             
             let successMessage = "Proyecto generado exitosamente";
 
-            if (githubMode !== "skip") {
-                if (githubMode === "link") {
+            if (githubMode === "link") {
                     if (!existingGithubRepo.trim()) {
                         throw new Error("Por favor, ingresa el nombre o link del repositorio de GitHub");
                     }
@@ -378,7 +377,6 @@ export default function CotizacionesPage() {
                 if (localFolderMode === "create") {
                     await fetch(`/api/proyectos/${proyecto.id}/local-init`, { method: "POST" }).catch(() => {});
                 }
-            }
 
             try {
                 const driveRes = await fetch(`/api/proyectos/${proyecto.id}/drive`, {
@@ -784,26 +782,10 @@ export default function CotizacionesPage() {
                         
                         <div className="bg-muted p-4 rounded-xl border border-border mt-2 space-y-3">
                             <div>
-                                <p className="font-bold text-sm flex items-center gap-2"><Github size={16}/> ¿Ya existe repositorio en GitHub?</p>
-                                <p className="text-xs text-muted-foreground mt-0.5">Elige si ya tienes un repo creado, si deseas crear uno nuevo o configurarlo después.</p>
+                                <p className="font-bold text-sm flex items-center gap-2"><Github size={16}/> Repositorio en GitHub (Obligatorio)</p>
+                                <p className="text-xs text-muted-foreground mt-0.5">Elige si deseas crear un repositorio nuevo o vincular uno existente.</p>
                             </div>
-                            <div className="grid grid-cols-3 gap-2 text-xs">
-                                <button
-                                    type="button"
-                                    onClick={() => setGithubMode("skip")}
-                                    disabled={isInitializing}
-                                    className={`py-2 px-2 rounded-lg font-bold border transition-all ${githubMode === "skip" ? "bg-card border-mie-primary text-mie-primary" : "border-border text-muted-foreground"}`}
-                                >
-                                    Omitir ahora
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setGithubMode("link")}
-                                    disabled={isInitializing}
-                                    className={`py-2 px-2 rounded-lg font-bold border transition-all ${githubMode === "link" ? "bg-card border-mie-primary text-mie-primary" : "border-border text-muted-foreground"}`}
-                                >
-                                    Ya existe
-                                </button>
+                            <div className="grid grid-cols-2 gap-2 text-xs">
                                 <button
                                     type="button"
                                     onClick={() => setGithubMode("create")}
@@ -812,10 +794,17 @@ export default function CotizacionesPage() {
                                 >
                                     Crear nuevo
                                 </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setGithubMode("link")}
+                                    disabled={isInitializing}
+                                    className={`py-2 px-2 rounded-lg font-bold border transition-all ${githubMode === "link" ? "bg-card border-mie-primary text-mie-primary" : "border-border text-muted-foreground"}`}
+                                >
+                                    Ya existe (cargar enlace)
+                                </button>
                             </div>
 
-                            {githubMode !== "skip" && (
-                                <div className="pt-3 border-t border-border space-y-4 animate-fade-in">
+                            <div className="pt-3 border-t border-border space-y-4 animate-fade-in">
                                     {githubMode === "create" ? (
                                         <div className="space-y-3">
                                             <div>
@@ -878,22 +867,21 @@ export default function CotizacionesPage() {
                                         </div>
                                     )}
                                 </div>
-                            )}
                         </div>
 
                         <div className="bg-muted p-4 rounded-xl border border-border space-y-3">
                             <div>
-                                <p className="font-bold text-sm">¿Ya existe carpeta local del proyecto?</p>
-                                <p className="text-xs text-muted-foreground mt-0.5">Solo se mostrará el enlace de carpeta local si ya existe o la creas.</p>
+                                <p className="font-bold text-sm">Carpeta Local del Proyecto (Obligatoria)</p>
+                                <p className="text-xs text-muted-foreground mt-0.5">Elige si deseas crear/clonar la carpeta local o cargar la ruta si ya existe.</p>
                             </div>
-                            <div className="grid grid-cols-3 gap-2 text-xs">
+                            <div className="grid grid-cols-2 gap-2 text-xs">
                                 <button
                                     type="button"
-                                    onClick={() => setLocalFolderMode("skip")}
+                                    onClick={() => setLocalFolderMode("create")}
                                     disabled={isInitializing}
-                                    className={`py-2 px-2 rounded-lg font-bold border transition-all ${localFolderMode === "skip" ? "bg-card border-mie-primary text-mie-primary" : "border-border text-muted-foreground"}`}
+                                    className={`py-2 px-2 rounded-lg font-bold border transition-all ${localFolderMode === "create" ? "bg-card border-mie-primary text-mie-primary" : "border-border text-muted-foreground"}`}
                                 >
-                                    Omitir ahora
+                                    Crear / clonar
                                 </button>
                                 <button
                                     type="button"
@@ -901,15 +889,7 @@ export default function CotizacionesPage() {
                                     disabled={isInitializing}
                                     className={`py-2 px-2 rounded-lg font-bold border transition-all ${localFolderMode === "existing" ? "bg-card border-mie-primary text-mie-primary" : "border-border text-muted-foreground"}`}
                                 >
-                                    Ya existe
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setLocalFolderMode("create")}
-                                    disabled={isInitializing || githubMode === "skip"}
-                                    className={`py-2 px-2 rounded-lg font-bold border transition-all disabled:opacity-40 ${localFolderMode === "create" ? "bg-card border-mie-primary text-mie-primary" : "border-border text-muted-foreground"}`}
-                                >
-                                    Crear / clonar
+                                    Ya existe (cargar ruta)
                                 </button>
                             </div>
                             {localFolderMode === "existing" && (
