@@ -9,19 +9,19 @@
     "plans": "Pricing",
     "faq": "FAQ",
     "contact": "Contact",
-    "cta": "Free Diagnosis",
-    "try_agent": "Explore Tools",
+    "cta": "Book Diagnosis",
+    "try_agent": "Tools",
     "home": "Home",
     "impact": "Impact",
     "login_crm": "Access CRM"
   },
   "hero": {
-    "chip": "AI Automation · Real Results",
-    "headline1": "Grow your business",
-    "headline2": "without growing your workload.",
-    "sub": "We make your team more productive by automating the repetitive with AI. We connect your ERPs, CRMs, and systems so everything flows — your people focus on what truly matters.",
-    "cta_primary": "Schedule Free Diagnosis",
-    "cta_secondary": "View Services",
+    "chip": "Operational Transformation · Processes + Tech + AI",
+    "headline1": "Stop losing leads",
+    "headline2": "and stop operating blind.",
+    "sub": "We find your bottlenecks, redesign your processes, and implement the right technology —with or without AI— connecting Atiende (WhatsApp API), CRM, light operational ERP, and team training so you sell more without chaos.",
+    "cta_primary": "Book a Leak Diagnosis",
+    "cta_secondary": "See Make It Easy Method",
     "stat1_val": "−40%",
     "stat1_label": "Sales cycle",
     "stat2_val": "−60%",
@@ -37,12 +37,12 @@
   },
   "about": {
     "overline": "About Us",
-    "headline": "Your ally to scale with technology",
-    "body": "Make it Easy is your strategic partner in automation and systems integration. We don’t replace people — we make your team more productive by connecting ERPs, CRMs, and automation tools so your organisation operates at its best.",
+    "headline": "Your operational transformation partner",
+    "body": "We don’t sell technology for technology’s sake. First we understand how your organisation works, find bottlenecks, and redesign the ideal process. Then we implement the right solution: digitisation, automation, Atiende (WhatsApp API, voice & images), CRM, light operational ERP, and Atiende Academy training.",
     "mission_label": "Mission",
-    "mission": "To empower human talent in every organisation by integrating their systems and automating the operational, so people can focus on what’s strategic.",
+    "mission": "To eliminate lead, time, and money leaks in growing organisations through process redesign, applied technology, and real team adoption.",
     "vision_label": "Vision",
-    "vision": "To be the go-to technology ally for businesses that want to scale by connecting their ERPs, CRMs, and processes with AI.",
+    "vision": "To be the go-to growth operating system for companies that want to sell more and operate with data, without administrative chaos.",
     "diff1_title": "100% custom",
     "diff1_body": "Every workflow is designed for your operations. We integrate with your ERP, CRM, or current system.",
     "diff2_title": "Global reach",
@@ -55,71 +55,71 @@
     "diff5_body": "Every project includes clear KPIs that prove the productivity impact."
   },
   "services": {
-    "overline": "Enterprise Solutions",
+    "overline": "Atiende Growth System",
     "headline": "Impact Areas",
-    "s1_title": "Sales & CRM",
-    "s1_body": "Massive lead sync, automated qualification and prospect nurturing through conversational AI agents.",
+    "s1_title": "Atiende & CRM (WhatsApp API)",
+    "s1_body": "Stop losing leads on WhatsApp. We connect the official Meta API with your CRM to reply in minutes, qualify, book appointments, and follow up without relying on personal phones.",
     "s1_tags": [
-      "Leads",
-      "Conversational AI",
-      "CRM"
+      "WhatsApp API",
+      "CRM",
+      "Zero Leaks"
     ],
-    "s2_title": "Logistics & Operations",
-    "s2_body": "Real-time tracking, intelligent inventory management and automatic delivery route optimisation.",
+    "s2_title": "Operations & Logistics",
+    "s2_body": "We digitise work orders, paper forms, inventory, and routes so your team operates with traceability and zero rework.",
     "s2_tags": [
+      "Orders",
       "Inventory",
-      "Routes",
       "Tracking"
     ],
-    "s3_title": "Finance & Procurement",
-    "s3_body": "Automatic bank reconciliation, mass electronic invoicing and real-time profitability reports.",
+    "s3_title": "Operational ERP & Finance",
+    "s3_body": "We connect sales with operations, collections, and electronic invoicing to eliminate double data entry.",
     "s3_tags": [
       "Invoicing",
-      "Reconciliation",
+      "Light ERP",
       "Reports"
     ],
-    "s4_title": "AI & Automation",
-    "s4_body": "Design and implementation of custom AI workflows with n8n, Make, Zapier and language models.",
+    "s4_title": "Automation & Controlled AI",
+    "s4_body": "We automate repetitive tasks with n8n, Make, and scoped AI agents with role permissions, human escalation, and full traceability.",
     "s4_tags": [
       "n8n",
       "Make",
-      "LLMs"
+      "AI Agents"
     ],
     "s5_title": "Integration & Web",
-    "s5_body": "ERP, CRM and external platform connections. High-performance interface development.",
+    "s5_body": "We connect CRM, ERP, scheduling, and payments, and build fast websites with technical SEO built to convert.",
     "s5_tags": [
       "API",
       "ERP",
-      "Dev"
+      "SEO Web"
     ],
-    "s6_title": "Legal & Admin",
-    "s6_body": "Automation of contracts, approval workflows and document management with full traceability.",
+    "s6_title": "Governance & Processes",
+    "s6_body": "Approval workflows, document management, and data privacy compliance with role-based permissions and audit logs.",
     "s6_tags": [
-      "Contracts",
+      "Privacy",
       "Approvals",
       "Docs"
     ],
-    "s7_title": "AI Training",
-    "s7_body": "Practical training programmes for business teams on AI tools and automation.",
+    "s7_title": "Atiende Academy (Adoption)",
+    "s7_body": "Hands-on role-based training (leadership, sales, and operations) so your team adopts the system and KPIs without friction.",
     "s7_tags": [
-      "Training",
-      "Workshops",
-      "AI"
+      "Adoption",
+      "By Role",
+      "KPIs"
     ],
     "details": "View details"
   },
   "process": {
-    "overline": "Methodology",
-    "headline": "360° Process",
-    "sub": "A proven method to make your team more productive, step by step.",
-    "s1_title": "Diagnosis",
-    "s1_body": "We map your current processes and systems (ERP, CRM, spreadsheets) to find where you can save time. Always free.",
-    "s2_title": "Plan Design",
-    "s2_body": "We design the ideal integration and automation architecture for your current tools.",
-    "s3_title": "Implementation",
-    "s3_body": "We deploy automations and integrations without disrupting your operations. Your team keeps working while we improve everything.",
-    "s4_title": "Continuous Support",
-    "s4_body": "We constantly optimise your workflows and support your team to get the most from every tool. 24/7."
+    "overline": "Make It Easy Method",
+    "headline": "How we transform your operations",
+    "sub": "Never automate a broken process. First we fix the process; then we digitise, automate, and train your team.",
+    "s1_title": "01 · Diagnose & Redesign",
+    "s1_body": "We map where you lose leads, time, and money. We define the ideal process, owners, rules, and KPIs before writing code.",
+    "s2_title": "02 · Digitise",
+    "s2_body": "We move your operations out of paper, spreadsheets, and scattered chats into an ordered system with clean data.",
+    "s3_title": "03 · Automate + AI",
+    "s3_body": "We connect WhatsApp Business API (Atiende), CRM, and operational ERP. We apply AI only where it delivers measurable return.",
+    "s4_title": "04 · Train & Measure",
+    "s4_body": "Role-based training (Atiende Academy), data governance, and KPI dashboards for continuous improvement."
   },
   "services_pricing": {
     "overline": "What do you need?",
