@@ -11,17 +11,17 @@
     "faq": "FAQ",
     "contact": "Contacto",
     "cta": "Diagnóstico Gratuito",
-    "try_agent": "Explorar Herramientas",
+    "try_agent": "Herramientas",
     "home": "Inicio",
     "login_crm": "Acceder al CRM"
   },
   "hero": {
-    "chip": "Automatización con IA · Resultados Reales",
-    "headline1": "Haz crecer tu negocio",
-    "headline2": "sin crecer tu carga de trabajo.",
-    "sub": "Hacemos que tu equipo sea más productivo automatizando lo repetitivo con IA. Conectamos tus sistemas, CRM y ERPs para que todo fluya — tu gente se enfoca en lo que realmente importa.",
-    "cta_primary": "Agenda tu Diagnóstico Gratis",
-    "cta_secondary": "Ver Servicios",
+    "chip": "Transformación Operativa · Procesos + Tecnología + IA",
+    "headline1": "No pierdas más leads",
+    "headline2": "ni operes a ciegas.",
+    "sub": "Analizamos tus cuellos de botella, rediseñamos tus procesos e implementamos la tecnología correcta —con o sin IA— conectando Atiende, CRM, ERP operativo y capacitación para que tu empresa venda más y opere sin caos.",
+    "cta_primary": "Agendar Diagnóstico de Fugas",
+    "cta_secondary": "Ver Método Make It Easy",
     "stat1_val": "−40%",
     "stat1_label": "Ciclo de ventas",
     "stat2_val": "−60%",
@@ -37,12 +37,12 @@
   },
   "about": {
     "overline": "Quiénes Somos",
-    "headline": "Tu aliado para escalar con tecnología",
-    "body": "Make it Easy es tu socio estratégico en automatización e integración de sistemas. No reemplazamos personas — hacemos que tu equipo sea más productivo conectando ERPs, CRMs y herramientas de automatización para que tu empresa opere al máximo.",
+    "headline": "Tu aliado de transformación operativa",
+    "body": "No vendemos tecnología por vender tecnología. Primero entendemos cómo trabaja tu empresa, identificamos cuellos de botella y rediseñamos el proceso ideal. Después implementamos la solución adecuada: digitalización, automatización, Atiende (WhatsApp, voz e imágenes), CRM, ERP operativo ligero y capacitación con Atiende Academy.",
     "mission_label": "Misión",
-    "mission": "Potenciar el talento humano en cada empresa integrando sus sistemas y automatizando lo operativo, para que las personas se dediquen a lo estratégico.",
+    "mission": "Eliminar fugas de leads, tiempo y dinero en las empresas mediante rediseño de procesos, tecnología aplicada y adopción real del equipo.",
     "vision_label": "Visión",
-    "vision": "Ser el aliado tecnológico de referencia para empresas que quieren escalar conectando sus ERPs, CRMs y procesos con inteligencia artificial.",
+    "vision": "Ser el sistema operativo de crecimiento de referencia para empresas que buscan vender más y operar con datos, sin caos administrativo.",
     "diff1_title": "100% a medida",
     "diff1_body": "Cada flujo se diseña para tu operación. Integramos con tu ERP, CRM o sistema actual.",
     "diff2_title": "Alcance global",
@@ -55,71 +55,71 @@
     "diff5_body": "Cada proyecto incluye KPIs claros que demuestran el impacto en productividad."
   },
   "services": {
-    "overline": "Soluciones Enterprise",
+    "overline": "Atiende Growth System",
     "headline": "Áreas de Impacto",
-    "s1_title": "Ventas & CRM",
-    "s1_body": "Sincronización masiva de leads, calificación automática y nutrición de prospectos mediante agentes de IA conversacional.",
+    "s1_title": "Atiende & CRM (WhatsApp API)",
+    "s1_body": "Deja de perder leads en WhatsApp. Conectamos la API oficial de Meta con tu CRM para responder en minutos, calificar, agendar citas y hacer seguimiento sin depender de celulares personales.",
     "s1_tags": [
-      "Leads",
-      "IA Conversacional",
-      "CRM"
+      "WhatsApp API",
+      "CRM",
+      "Cero Fugas"
     ],
-    "s2_title": "Logística & Operaciones",
-    "s2_body": "Rastreo en tiempo real, gestión de inventarios inteligente y optimización automática de rutas de entrega.",
+    "s2_title": "Operación & Logística",
+    "s2_body": "Digitalizamos órdenes, formatos en papel, inventarios y rutas para que tu equipo opere con trazabilidad y sin retrabajos.",
     "s2_tags": [
+      "Órdenes",
       "Inventario",
-      "Rutas",
       "Tracking"
     ],
-    "s3_title": "Finanzas & Compras",
-    "s3_body": "Conciliación bancaria automática, facturación masiva electrónica y reportes de rentabilidad en tiempo real.",
+    "s3_title": "ERP Operativo & Finanzas",
+    "s3_body": "Conectamos ventas con operación, cobro y facturación electrónica (Siigo, Alegra, Odoo, DIAN) para eliminar la doble digitación.",
     "s3_tags": [
-      "Facturación",
-      "Conciliación",
+      "Facturación DIAN",
+      "ERP Ligero",
       "Reportes"
     ],
-    "s4_title": "IA & Automatización",
-    "s4_body": "Diseño e implementación de flujos de IA personalizados con n8n, Make, Zapier y modelos de lenguaje.",
+    "s4_title": "Automatización & IA con Control",
+    "s4_body": "Automatizamos tareas repetitivas con n8n, Make y agentes de IA acotados con permisos, escalamiento humano y trazabilidad.",
     "s4_tags": [
       "n8n",
       "Make",
-      "LLMs"
+      "Agentes IA"
     ],
     "s5_title": "Integración & Web",
-    "s5_body": "Conexión de sistemas ERP, CRM y plataformas externas. Desarrollo de interfaces de alto rendimiento.",
+    "s5_body": "Conectamos CRM, ERP, agenda y pagos, y construimos sitios web rápidos con SEO técnico orientados a conversión.",
     "s5_tags": [
       "API",
       "ERP",
-      "Desarrollo"
+      "SEO Web"
     ],
-    "s6_title": "Legal & Administrativo",
-    "s6_body": "Automatización de contratos, flujos de aprobación y gestión documental con trazabilidad completa.",
+    "s6_title": "Gobernanza & Procesos",
+    "s6_body": "Flujos de aprobación, gestión documental y cumplimiento de Ley 1581 (Habeas Data) con permisos por rol.",
     "s6_tags": [
-      "Contratos",
+      "Ley 1581",
       "Aprobaciones",
       "Docs"
     ],
-    "s7_title": "Capacitación en IA",
-    "s7_body": "Programas de formación práctica para equipos empresariales en herramientas de IA y automatización.",
+    "s7_title": "Atiende Academy (Adopción)",
+    "s7_body": "Capacitación práctica por rol (dirección, ventas y operación) para que tu equipo adopte el sistema y los KPIs sin fricción.",
     "s7_tags": [
-      "Formación",
-      "Talleres",
-      "IA"
+      "Adopción",
+      "Por Rol",
+      "KPIs"
     ],
     "details": "Ver detalles"
   },
   "process": {
-    "overline": "Metodología",
-    "headline": "Proceso 360°",
-    "sub": "Un método probado para hacer a tu equipo más productivo, paso a paso.",
-    "s1_title": "Diagnóstico",
-    "s1_body": "Mapeamos tus procesos actuales y tus sistemas (ERP, CRM, hojas de cálculo) para encontrar dónde ganar tiempo. Siempre gratuito.",
-    "s2_title": "Diseño del Plan",
-    "s2_body": "Diseñamos la arquitectura de integración y automatización ideal para tus herramientas actuales.",
-    "s3_title": "Implementación",
-    "s3_body": "Desplegamos las automatizaciones e integraciones sin interrumpir tu operación. Tu equipo sigue trabajando mientras mejoramos todo.",
-    "s4_title": "Soporte Continuo",
-    "s4_body": "Optimizamos constantemente tus flujos y te acompañamos para que tu equipo aproveche al máximo cada herramienta. 24/7."
+    "overline": "Método Make It Easy",
+    "headline": "Cómo transformamos tu operación",
+    "sub": "No se automatiza un proceso roto. Primero ordenamos el proceso; después digitalizamos, automatizamos y capacitamos a tu equipo.",
+    "s1_title": "01 · Diagnosticar y Rediseñar",
+    "s1_body": "Mapeamos dónde pierdes leads, tiempo y dinero. Definimos el proceso ideal, responsables, reglas y KPIs antes de tocar código.",
+    "s2_title": "02 · Digitalizar",
+    "s2_body": "Sacamos tu operación del papel, Excel y chats sueltos hacia un sistema ordenado con trazabilidad y datos limpios.",
+    "s3_title": "03 · Automatizar + IA",
+    "s3_body": "Conectamos WhatsApp Business API (Atiende), CRM y ERP operativo. Aplicamos IA solo donde aporta retorno real.",
+    "s4_title": "04 · Capacitar y Medir",
+    "s4_body": "Formación por rol (Atiende Academy), gobernanza bajo Ley 1581 y tablero de KPIs para mejora continua."
   },
   "services_pricing": {
     "overline": "¿Qué necesitas?",
@@ -213,12 +213,12 @@
     "overline": "El Equipo",
     "headline": "Las personas detrás de la automatización",
     "sub": "Tres fundadores, una misión: hacer que la tecnología trabaje para las personas.",
-    "daniel_role": "Fundador & Arquitecto de Procesos",
-    "daniel_bio": "Ingeniero Ambiental y especialista en Gestión de la Productividad, Daniel combina el rigor analítico de la ingeniería con una visión disruptiva de la tecnología. Con una sólida trayectoria como Project Manager, con conocimientos en automatización y \"vibe coding\", lidera Make It Easy con un propósito claro: rediseñar la arquitectura operativa de las empresas para que la tecnología trabaje para las personas, y no al revés. Su enfoque no solo busca automatizar tareas, sino optimizar ecosistemas empresariales completos a través de IA y n8n.",
+    "daniel_role": "CEO · Arquitecto de Procesos & Sistemas",
+    "daniel_bio": "Especialista en Gestión de la Productividad y Project Manager. Lidera el diagnóstico de cuellos de botella, rediseño de procesos y la arquitectura de sistemas con IA, Atiende, CRM y ERP para que la empresa opere sin caos.",
     "cristian_role": "Co-Fundador · Desarrollo & Estrategia",
-    "cristian_bio": "Estratega digital y desarrollador enfocado en convertir ideas en sistemas robustos. Cristian se especializa en la arquitectura de software a medida e integraciones que conectan cada pieza de un negocio. Con dominio de la programación y la automatización, diseña infraestructuras digitales donde la eficiencia es la prioridad. Su enfoque combina lógica técnica y visión estratégica para crear experiencias digitales fluidas, escalables y orientadas a resultados reales.",
+    "cristian_bio": "Estratega digital y desarrollador. Diseña software a medida, integraciones y automatizaciones escalables que conectan cada pieza operativa del negocio.",
     "luis_role": "Co-Fundador · Estrategia Operativa & Comercial",
-    "luis_bio": "Ingeniero Industrial con una visión integral en la optimización de procesos y el desarrollo comercial. Luis se especializa en diagnosticar y estructurar la columna vertebral de los negocios, asegurando que cada flujo operativo esté alineado con los objetivos de crecimiento. Su enfoque combina la eficiencia industrial con una fuerte ejecución comercial, logrando que la tecnología se traduzca en rentabilidad. Es el puente entre la estrategia de procesos y la expansión efectiva en el mercado."
+    "luis_bio": "Ingeniero Industrial enfocado en eficiencia operativa y desarrollo comercial. Estructura flujos de trabajo y KPIs para que la tecnología se traduzca en rentabilidad."
   },
   "testimonials": {
     "overline": "Experiencias",
@@ -243,8 +243,8 @@
   },
   "contact": {
     "overline": "Contacto",
-    "headline": "Agenda tu Diagnóstico Gratuito",
-    "sub": "Sin compromiso. Analizamos tus procesos y te mostramos exactamente qué podemos automatizar.",
+    "headline": "Agenda tu Diagnóstico de Fugas",
+    "sub": "Analizamos dónde pierdes leads, tiempo y dinero, y te mostramos qué ordenar y automatizar primero.",
     "name": "Nombre completo",
     "company": "Empresa",
     "role": "Cargo",

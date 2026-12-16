@@ -561,3 +561,33 @@ body.loading {
 @media (min-width: 1025px) {
   .show-mobile { display: none !important; }
 }
+
+/* ---- 10. PREFERS-REDUCED-MOTION ---- */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  #preloader {
+    display: none !important;
+  }
+  body.loading {
+    overflow: auto !important;
+  }
+  .reveal,
+  .reveal-text > * {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .fade-in-up {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .marquee-track,
+  .tools-marquee-track,
+  .pulse-dot,
+  .typing-dots span {
+    animation: none !important;
+  }
+}
