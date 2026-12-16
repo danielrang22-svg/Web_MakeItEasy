@@ -70,10 +70,12 @@ export default function CotizacionesPage() {
 
     // Initializing Project Modal
     const [initProjectCot, setInitProjectCot] = useState<Cotizacion | null>(null);
-    const [createGithubRepo, setCreateGithubRepo] = useState(true);
+    const [githubMode, setGithubMode] = useState<"skip" | "create" | "link">("skip");
     const [githubRepoVisibility, setGithubRepoVisibility] = useState<"private" | "public">("private");
-    const [githubMode, setGithubMode] = useState<"create" | "link">("create");
     const [existingGithubRepo, setExistingGithubRepo] = useState("");
+    const [githubReposList, setGithubReposList] = useState<Array<{ full_name: string; private: boolean }>>([]);
+    const [localFolderMode, setLocalFolderMode] = useState<"skip" | "existing" | "create">("skip");
+    const [existingLocalPath, setExistingLocalPath] = useState("");
     const [equipo, setEquipo] = useState<Array<{ id: string; nombre: string; email: string; rol: string; cargo?: string }>>([]);
     const [selectedDevEmail, setSelectedDevEmail] = useState("");
     const [isInitializing, setIsInitializing] = useState(false);
@@ -230,11 +232,16 @@ export default function CotizacionesPage() {
 
     function openInitProject(cot: Cotizacion) {
         setInitProjectCot(cot);
-        setCreateGithubRepo(true);
         setGithubRepoVisibility("private");
-        setGithubMode("create");
+        setGithubMode("skip");
         setExistingGithubRepo("");
+        setLocalFolderMode("skip");
+        setExistingLocalPath("");
         setSelectedDevEmail("");
+        fetch("/api/github/repos")
+            .then((r) => (r.ok ? r.json() : []))
+            .then((list) => { if (Array.isArray(list)) setGithubReposList(list); })
+            .catch(() => {});
     }
 
     async function handleInitProjectConfirmed(e: React.FormEvent) {
@@ -244,9 +251,11 @@ export default function CotizacionesPage() {
 
         try {
             const devObj = equipo.find((u) => u.email === selectedDevEmail);
+            const initialLocalPath = localFolderMode === "existing" ? existingLocalPath.trim() || null : null;
             const proyecto = await generarDesdeCotizacion(
                 initProjectCot,
-                devObj ? { email: devObj.email, nombre: devObj.nombre } : undefined
+                devObj ? { email: devObj.email, nombre: devObj.nombre } : undefined,
+                initialLocalPath
             );
             if (!proyecto) throw new Error("No se pudo generar el proyecto base");
             
@@ -254,7 +263,7 @@ export default function CotizacionesPage() {
             
             let successMessage = "Proyecto generado exitosamente";
 
-            if (createGithubRepo) {
+            if (githubMode !== "skip") {
                 if (githubMode === "link") {
                     if (!existingGithubRepo.trim()) {
                         throw new Error("Por favor, ingresa el nombre o link del repositorio de GitHub");
@@ -352,6 +361,10 @@ export default function CotizacionesPage() {
                         console.error("Github Error", err);
                         setToast({ message: "Proyecto creado, pero falló la creación del repo en GitHub", type: "error" });
                     }
+                }
+
+                if (localFolderMode === "create") {
+                    await fetch(`/api/proyectos/${proyecto.id}/local-init`, { method: "POST" }).catch(() => {});
                 }
             }
 
@@ -736,43 +749,40 @@ export default function CotizacionesPage() {
                             </select>
                         </div>
                         
-                        <div className="bg-muted p-4 rounded-xl border border-border mt-4">
-                            <label className="flex items-center gap-3 cursor-pointer">
-                                <input 
-                                    type="checkbox" 
-                                    className="w-5 h-5 rounded border-border text-mie-primary focus:ring-mie-primary"
-                                    checked={createGithubRepo}
-                                    onChange={(e) => setCreateGithubRepo(e.target.checked)}
+                        <div className="bg-muted p-4 rounded-xl border border-border mt-2 space-y-3">
+                            <div>
+                                <p className="font-bold text-sm flex items-center gap-2"><Github size={16}/> ¿Ya existe repositorio en GitHub?</p>
+                                <p className="text-xs text-muted-foreground mt-0.5">Elige si ya tienes un repo creado, si deseas crear uno nuevo o configurarlo después.</p>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2 text-xs">
+                                <button
+                                    type="button"
+                                    onClick={() => setGithubMode("skip")}
                                     disabled={isInitializing}
-                                />
-                                <div>
-                                    <p className="font-bold text-sm flex items-center gap-2"><Github size={16}/> Integración con GitHub</p>
-                                    <p className="text-xs text-muted-foreground mt-0.5">Asociar un repositorio para gestionar el código y sincronizar el plan de trabajo.</p>
-                                </div>
-                            </label>
+                                    className={`py-2 px-2 rounded-lg font-bold border transition-all ${githubMode === "skip" ? "bg-card border-mie-primary text-mie-primary" : "border-border text-muted-foreground"}`}
+                                >
+                                    Omitir ahora
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setGithubMode("link")}
+                                    disabled={isInitializing}
+                                    className={`py-2 px-2 rounded-lg font-bold border transition-all ${githubMode === "link" ? "bg-card border-mie-primary text-mie-primary" : "border-border text-muted-foreground"}`}
+                                >
+                                    Ya existe
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setGithubMode("create")}
+                                    disabled={isInitializing}
+                                    className={`py-2 px-2 rounded-lg font-bold border transition-all ${githubMode === "create" ? "bg-card border-mie-primary text-mie-primary" : "border-border text-muted-foreground"}`}
+                                >
+                                    Crear nuevo
+                                </button>
+                            </div>
 
-                            {createGithubRepo && (
-                                <div className="mt-4 pt-4 border-t border-border space-y-4 animate-fade-in">
-                                    {/* Tabs */}
-                                    <div className="flex border-b border-border text-xs mb-3">
-                                        <button
-                                            type="button"
-                                            onClick={() => setGithubMode("create")}
-                                            className={`flex-1 pb-2 font-bold border-b-2 text-center transition-all ${githubMode === "create" ? "border-mie-primary text-mie-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-                                            disabled={isInitializing}
-                                        >
-                                            Crear Repositorio Nuevo
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => setGithubMode("link")}
-                                            className={`flex-1 pb-2 font-bold border-b-2 text-center transition-all ${githubMode === "link" ? "border-mie-primary text-mie-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-                                            disabled={isInitializing}
-                                        >
-                                            Vincular Existente
-                                        </button>
-                                    </div>
-
+                            {githubMode !== "skip" && (
+                                <div className="pt-3 border-t border-border space-y-4 animate-fade-in">
                                     {githubMode === "create" ? (
                                         <div className="space-y-3">
                                             <div>
@@ -799,8 +809,26 @@ export default function CotizacionesPage() {
                                         </div>
                                     ) : (
                                         <div className="space-y-3">
+                                            {githubReposList.length > 0 && (
+                                                <div>
+                                                    <label className="block text-xs font-bold uppercase text-muted-foreground mb-1.5">Elegir de tus repositorios</label>
+                                                    <select
+                                                        value={githubReposList.some((r) => r.full_name === existingGithubRepo) ? existingGithubRepo : ""}
+                                                        onChange={(e) => setExistingGithubRepo(e.target.value)}
+                                                        disabled={isInitializing}
+                                                        className="w-full px-3 py-2 bg-background rounded-lg border border-border outline-none text-xs text-foreground"
+                                                    >
+                                                        <option value="">Selecciona un repositorio...</option>
+                                                        {githubReposList.map((r) => (
+                                                            <option key={r.full_name} value={r.full_name}>
+                                                                {r.full_name} {r.private ? "🔒" : "🌐"}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+                                            )}
                                             <div>
-                                                <label className="block text-xs font-bold uppercase text-muted-foreground mb-1.5">Link o nombre del repositorio</label>
+                                                <label className="block text-xs font-bold uppercase text-muted-foreground mb-1.5">O pega el link / owner/repo *</label>
                                                 <input 
                                                     type="text" 
                                                     required
@@ -811,12 +839,60 @@ export default function CotizacionesPage() {
                                                     disabled={isInitializing}
                                                 />
                                                 <p className="text-[10px] text-muted-foreground mt-1.5 leading-relaxed">
-                                                    El repositorio debe contener un archivo <strong>PLAN_DE_TRABAJO.md</strong> en la raíz o dentro de <strong>_BLUEPRINT/</strong> para importar automáticamente las fases y tareas.
+                                                    Si el repo tiene <strong>PLAN_DE_TRABAJO.md</strong>, se sincronizarán las fases y tareas automáticamente.
                                                 </p>
                                             </div>
                                         </div>
                                     )}
                                 </div>
+                            )}
+                        </div>
+
+                        <div className="bg-muted p-4 rounded-xl border border-border space-y-3">
+                            <div>
+                                <p className="font-bold text-sm">¿Ya existe carpeta local del proyecto?</p>
+                                <p className="text-xs text-muted-foreground mt-0.5">Solo se mostrará el enlace de carpeta local si ya existe o la creas.</p>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2 text-xs">
+                                <button
+                                    type="button"
+                                    onClick={() => setLocalFolderMode("skip")}
+                                    disabled={isInitializing}
+                                    className={`py-2 px-2 rounded-lg font-bold border transition-all ${localFolderMode === "skip" ? "bg-card border-mie-primary text-mie-primary" : "border-border text-muted-foreground"}`}
+                                >
+                                    Omitir ahora
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setLocalFolderMode("existing")}
+                                    disabled={isInitializing}
+                                    className={`py-2 px-2 rounded-lg font-bold border transition-all ${localFolderMode === "existing" ? "bg-card border-mie-primary text-mie-primary" : "border-border text-muted-foreground"}`}
+                                >
+                                    Ya existe
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setLocalFolderMode("create")}
+                                    disabled={isInitializing || githubMode === "skip"}
+                                    className={`py-2 px-2 rounded-lg font-bold border transition-all disabled:opacity-40 ${localFolderMode === "create" ? "bg-card border-mie-primary text-mie-primary" : "border-border text-muted-foreground"}`}
+                                >
+                                    Crear / clonar
+                                </button>
+                            </div>
+                            {localFolderMode === "existing" && (
+                                <input
+                                    type="text"
+                                    required
+                                    value={existingLocalPath}
+                                    onChange={(e) => setExistingLocalPath(e.target.value)}
+                                    placeholder="Ej: C:\Users\USUARIO\OneDrive\Documentos\PROYECTOS\MiProyecto"
+                                    className="w-full px-3 py-2 bg-background rounded-lg border border-border outline-none text-xs text-foreground"
+                                />
+                            )}
+                            {localFolderMode === "create" && (
+                                <p className="text-[11px] text-muted-foreground">
+                                    Al iniciar podrás clonar directamente (si corres en local) o descargar el archivo <strong>.bat</strong> desde la pestaña GitHub del proyecto.
+                                </p>
                             )}
                         </div>
 

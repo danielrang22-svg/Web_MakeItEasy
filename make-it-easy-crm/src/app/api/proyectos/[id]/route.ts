@@ -13,13 +13,14 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
     const body = await request.json();
     
     // Sanitize body to only allow safe fields
-    const { estado, notas, fechaEntregaEstimada, herramientasUsadas, githubRepo, desarrolladorEmail, desarrolladorNombre } = body;
+    const { estado, notas, fechaEntregaEstimada, herramientasUsadas, githubRepo, localPath, desarrolladorEmail, desarrolladorNombre } = body;
     const dataToUpdate: any = {};
     if (estado !== undefined) dataToUpdate.estado = estado;
     if (notas !== undefined) dataToUpdate.notas = notas;
     if (fechaEntregaEstimada !== undefined) dataToUpdate.fechaEntregaEstimada = fechaEntregaEstimada ? new Date(fechaEntregaEstimada) : null;
     if (herramientasUsadas !== undefined) dataToUpdate.herramientasUsadas = herramientasUsadas;
     if (githubRepo !== undefined) dataToUpdate.githubRepo = githubRepo;
+    if (localPath !== undefined) dataToUpdate.localPath = localPath || null;
     if (desarrolladorEmail !== undefined) dataToUpdate.desarrolladorEmail = desarrolladorEmail || null;
     if (desarrolladorNombre !== undefined) dataToUpdate.desarrolladorNombre = desarrolladorNombre || null;
 

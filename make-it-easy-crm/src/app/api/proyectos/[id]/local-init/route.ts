@@ -11,7 +11,7 @@ const SAFE_REPO_REGEX = /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/;
 
 /**
  * GET /api/proyectos/[id]/local-init
- * Returns the ready-to-run git clone command and whether server-side local folder creation is enabled.
+ * Returns localPath, cloneCommand, and optional ?format=bat download for Windows local folder setup.
  */
 export async function GET(
   request: NextRequest,
@@ -23,7 +23,7 @@ export async function GET(
   const { id } = await props.params;
   const proyecto = await prisma.proyecto.findUnique({
     where: { id },
-    select: { githubRepo: true },
+    select: { githubRepo: true, localPath: true, titulo: true },
   });
 
   if (!proyecto) {
@@ -31,13 +31,47 @@ export async function GET(
   }
 
   const repo = proyecto.githubRepo || "";
-  const repoName = repo.split("/")[1] || "proyecto";
+  const repoName = repo.split("/")[1] || proyecto.titulo.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "proyecto";
   const cloneCommand = repo
     ? `git clone https://github.com/${repo}.git && cd ${repoName}`
     : "";
 
+  const format = new URL(request.url).searchParams.get("format");
+  if (format === "bat") {
+    if (!repo || !SAFE_REPO_REGEX.test(repo)) {
+      return NextResponse.json(
+        { error: "Vincula primero un repositorio de GitHub válido." },
+        { status: 400 }
+      );
+    }
+
+    const batLines = [
+      "@echo off",
+      `set "BASE_DIR=C:\\Users\\USUARIO\\OneDrive\\Documentos\\PROYECTOS"`,
+      `if not exist "%BASE_DIR%" set "BASE_DIR=%CD%"`,
+      `set "TARGET=%BASE_DIR%\\${repoName}"`,
+      `if exist "%TARGET%" (`,
+      `  echo La carpeta ya existe en: %TARGET%`,
+      `) else (`,
+      `  echo Clonando https://github.com/${repo}.git en %TARGET%...`,
+      `  git clone https://github.com/${repo}.git "%TARGET%"`,
+      `)`,
+      `echo Listo: %TARGET%`,
+      `pause`,
+    ].join("\r\n");
+
+    return new NextResponse(batLines, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/bat; charset=utf-8",
+        "Content-Disposition": `attachment; filename="iniciar-${repoName}.bat"`,
+      },
+    });
+  }
+
   return NextResponse.json({
     repoFullName: repo || null,
+    localPath: proyecto.localPath || null,
     cloneCommand,
     canCreateLocal: Boolean(process.env.LOCAL_PROJECTS_DIR && repo),
   });
@@ -45,7 +79,8 @@ export async function GET(
 
 /**
  * POST /api/proyectos/[id]/local-init
- * Clones the linked GitHub repo into LOCAL_PROJECTS_DIR/<repoName> when running locally.
+ * Clones the linked GitHub repo into LOCAL_PROJECTS_DIR/<repoName> when running locally
+ * and saves localPath on the project.
  */
 export async function POST(
   request: NextRequest,
@@ -79,30 +114,23 @@ export async function POST(
   const resolvedBase = path.resolve(baseDir);
   const targetDir = path.join(resolvedBase, repoName);
 
+  let alreadyExists = false;
   try {
     await access(targetDir);
-    return NextResponse.json({
-      success: true,
-      alreadyExists: true,
-      localPath: targetDir,
-    });
+    alreadyExists = true;
   } catch {
-    // Directory does not exist yet — proceed to clone
-  }
-
-  try {
     const repoUrl = `https://github.com/${proyecto.githubRepo}.git`;
     await execFileAsync("git", ["clone", repoUrl, targetDir], { timeout: 60_000 });
-    return NextResponse.json({
-      success: true,
-      alreadyExists: false,
-      localPath: targetDir,
-    });
-  } catch (error) {
-    console.error("POST /api/proyectos/[id]/local-init error:", error);
-    return NextResponse.json(
-      { error: "No se pudo clonar el repositorio en local." },
-      { status: 500 }
-    );
   }
+
+  await prisma.proyecto.update({
+    where: { id },
+    data: { localPath: targetDir },
+  });
+
+  return NextResponse.json({
+    success: true,
+    alreadyExists,
+    localPath: targetDir,
+  });
 }

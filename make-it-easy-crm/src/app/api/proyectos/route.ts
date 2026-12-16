@@ -42,6 +42,7 @@ export async function POST(request: NextRequest) {
 
     const desarrolladorEmail = body.desarrolladorEmail ? sanitize(body.desarrolladorEmail).trim() : null;
     const desarrolladorNombre = body.desarrolladorNombre ? sanitize(body.desarrolladorNombre).trim() : null;
+    const localPath = body.localPath ? sanitize(body.localPath).trim() : null;
 
     const newProyecto = await prisma.proyecto.create({
       data: {
@@ -53,6 +54,7 @@ export async function POST(request: NextRequest) {
         fechaEntregaEstimada: body.fechaEntregaEstimada ? new Date(body.fechaEntregaEstimada) : null,
         notas:                sanitize(body.notas) ?? '',
         herramientasUsadas:   body.herramientasUsadas ?? '',
+        localPath,
         desarrolladorEmail,
         desarrolladorNombre,
         portalToken:          generatePortalToken(),

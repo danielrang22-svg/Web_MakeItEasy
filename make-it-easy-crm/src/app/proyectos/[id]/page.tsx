@@ -10,7 +10,7 @@ import { Modal, Toast } from "@/components/ui/SharedUI";
 import {
     ArrowLeft, Clock, CalendarDays, Eye, CheckCircle, FileText,
     Archive, DollarSign, Ban, Activity, Cpu, Layers, Play, Pause, AlertCircle, Plus, Trash2, Edit2, Wrench,
-    LayoutList, Github, Sparkles, BookOpen, List, Kanban, TrendingUp, Loader2, Award, ShieldCheck
+    LayoutList, Github, Sparkles, BookOpen, List, Kanban, TrendingUp, Loader2, Award, ShieldCheck, ExternalLink, FolderOpen
 } from "lucide-react";
 import Link from "next/link";
 
@@ -407,20 +407,49 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                     </div>
                 </div>
 
-                {/* GitHub Card */}
+                {/* GitHub & Carpeta Local Card (enlaces solo si existen) */}
                 <div className="p-4 bg-card ring-1 ring-border rounded-2xl flex flex-col justify-between shadow-sm text-sm">
-                    <div>
-                        <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider mb-1 flex items-center gap-1">
-                            <Github size={12} /> GitHub Repo (owner/repo)
+                    <div className="space-y-2">
+                        <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider flex items-center gap-1">
+                            <Github size={12} /> Repositorio y Carpeta
                         </p>
-                        <input 
-                            type="text" 
-                            className="bg-transparent border-none text-xs font-semibold text-foreground w-full focus:ring-0 outline-none p-0"
-                            value={proyecto.githubRepo || ""}
-                            onChange={(e) => setProyecto({...proyecto, githubRepo: e.target.value})}
-                            onBlur={(e) => handleGithubChange(e.target.value)}
-                            placeholder="danielrang22-svg/Web_MakeItEasy"
-                        />
+                        {proyecto.githubRepo ? (
+                            <a
+                                href={`https://github.com/${proyecto.githubRepo}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-xs font-bold text-mie-primary hover:underline flex items-center gap-1 truncate"
+                            >
+                                <span className="truncate">{proyecto.githubRepo}</span>
+                                <ExternalLink size={11} className="shrink-0" />
+                            </a>
+                        ) : (
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab("github")}
+                                className="text-[11px] text-muted-foreground hover:text-mie-primary underline text-left"
+                            >
+                                Configurar GitHub...
+                            </button>
+                        )}
+                        {proyecto.localPath ? (
+                            <a
+                                href={`vscode://file/${proyecto.localPath.replace(/\\/g, "/")}`}
+                                className="text-[11px] font-semibold text-emerald-500 hover:underline flex items-center gap-1 truncate"
+                                title={proyecto.localPath}
+                            >
+                                <FolderOpen size={12} className="shrink-0" />
+                                <span className="truncate">{proyecto.localPath}</span>
+                            </a>
+                        ) : (
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab("github")}
+                                className="text-[11px] text-muted-foreground hover:text-mie-primary underline text-left block"
+                            >
+                                Configurar carpeta local...
+                            </button>
+                        )}
                     </div>
                     <div className="mt-2 border-t border-border/50 pt-2">
                         <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider mb-1">Herramientas</p>
@@ -660,8 +689,23 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                 </h2>
                                 <p className="text-xs text-muted-foreground mt-0.5">Control de versiones, PRs y commits para este proyecto</p>
                             </div>
-                            <div className="h-[460px]">
-                                <GitHubPanel githubRepo={proyecto.githubRepo || null} proyectoId={proyecto.id} />
+                            <div className="min-h-[460px]">
+                                <GitHubPanel
+                                    githubRepo={proyecto.githubRepo || null}
+                                    proyectoId={proyecto.id}
+                                    localPath={proyecto.localPath || null}
+                                    projectTitle={proyecto.titulo}
+                                    clienteNombre={proyecto.clienteNombre}
+                                    fasesJson={cotizacion?.fasesJson || null}
+                                    tituloPropuesta={cotizacion?.tituloPropuesta || null}
+                                    onProjectUpdated={(patch) => {
+                                        setProyecto((prev) => (prev ? { ...prev, ...patch } : prev));
+                                        if (patch.githubRepo) {
+                                            loadTareas(proyecto.id);
+                                            loadMilestones(proyecto.id);
+                                        }
+                                    }}
+                                />
                             </div>
                         </div>
                     )}

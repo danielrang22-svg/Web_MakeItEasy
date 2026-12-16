@@ -164,6 +164,7 @@ model Proyecto {
 
   herramientasUsadas String? // Comma separated list of tools (n8n, Make, Stripe, etc.)
   githubRepo         String? // e.g. "owner/repo"
+  localPath          String? // Local folder path when existing/created
   desarrolladorEmail  String?
   desarrolladorNombre String?
   portalToken        String? @unique
