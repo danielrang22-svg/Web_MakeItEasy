@@ -20,12 +20,24 @@ export async function POST(request: NextRequest) {
     const fieldError = requireFields(body, ['nombre', 'telefono', 'email']);
     if (fieldError) return NextResponse.json({ error: fieldError }, { status: 400 });
 
+    let empresaId: string | null = body.empresaId ? String(body.empresaId).trim() : null;
+    const empresaNombre = sanitize(body.empresaNombre) || '';
+    if (!empresaId && empresaNombre) {
+      const existingEmpresa = await prisma.empresa.findFirst({
+        where: { nombre: empresaNombre },
+        select: { id: true },
+      });
+      if (existingEmpresa) {
+        empresaId = existingEmpresa.id;
+      }
+    }
+
     const newData = await prisma.contacto.create({
       data: {
         nombre: sanitize(body.nombre),
         cargo: sanitize(body.cargo) || '',
-        empresaId: body.empresaId || '',
-        empresaNombre: sanitize(body.empresaNombre) || '',
+        empresaId: empresaId || null,
+        empresaNombre,
         telefono: sanitize(body.telefono),
         telefono2: sanitize(body.telefono2) || '',
         email: sanitize(body.email),

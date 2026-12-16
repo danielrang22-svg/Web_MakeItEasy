@@ -62,12 +62,30 @@ export async function POST(request: NextRequest) {
       data: cotizacionData
     });
 
-    // If proposal is approved, move lead to GANADO (won)
-    if (cotizacionData.estado === "APROBADA" && cotizacionData.leadId) {
+    // Automatic Pipeline sync when creating a quotation linked to a lead
+    if (cotizacionData.leadId) {
+      let nextStage: string | null = null;
+      if (cotizacionData.estado === "APROBADA_CLIENTE" || cotizacionData.estado === "APROBADA") {
+        nextStage = "ACEPTADO";
+      } else if (cotizacionData.estado === "RECHAZADA_CLIENTE") {
+        nextStage = "PERDIDO";
+      } else {
+        // BORRADOR, REVISION_TECNICA, APROBADA_TECNICAMENTE, ENVIADA_CLIENTE -> move NUEVO/CONTACTADO to PROPUESTA
+        const lead = await prisma.lead.findUnique({
+          where: { id: cotizacionData.leadId },
+          select: { etapa: true },
+        }).catch(() => null);
+        if (lead && (lead.etapa === "NUEVO" || lead.etapa === "CONTACTADO")) {
+          nextStage = "PROPUESTA";
+        }
+      }
+
+      if (nextStage) {
         await prisma.lead.update({
-            where: { id: cotizacionData.leadId },
-            data: { etapa: "GANADO" }
-        });
+          where: { id: cotizacionData.leadId },
+          data: { etapa: nextStage },
+        }).catch(() => {});
+      }
     }
 
     return NextResponse.json(newData, { status: 201 });

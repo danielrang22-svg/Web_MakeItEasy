@@ -1,9 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useDraggable } from "@dnd-kit/core";
 import { Lead } from "@/lib/types";
 import { formatCurrency, formatDate } from "@/lib/constants";
-import { Building2, GripVertical } from "lucide-react";
+import { useCotizacionesStore } from "@/lib/state/cotizacionesStore";
+import { useProyectosStore } from "@/lib/state/proyectosStore";
+import { Building2, GripVertical, FileText, FolderKanban } from "lucide-react";
 
 interface KanbanCardProps {
     lead: Lead;
@@ -11,6 +14,11 @@ interface KanbanCardProps {
 }
 
 export default function KanbanCard({ lead, onClick }: KanbanCardProps) {
+    const cotizaciones = useCotizacionesStore((s) => s.cotizaciones);
+    const proyectos = useProyectosStore((s) => s.proyectos);
+    const linkedCot = cotizaciones.find((c) => c.leadId === lead.id);
+    const linkedProj = proyectos.find((p) => p.leadId === lead.id || (linkedCot && p.cotizacionId === linkedCot.id));
+
     const { attributes, listeners, setNodeRef, transform, isDragging } =
         useDraggable({
             id: lead.id,
@@ -71,6 +79,28 @@ export default function KanbanCard({ lead, onClick }: KanbanCardProps) {
                         {formatDate(lead.fechaCreacion)}
                     </span>
                 </div>
+                {(linkedCot || linkedProj) && (
+                    <div className="flex flex-wrap gap-1.5 mt-2.5 pt-2 border-t border-border/50">
+                        {linkedCot && (
+                            <Link
+                                href="/cotizaciones"
+                                onClick={(e) => e.stopPropagation()}
+                                className="px-2 py-0.5 rounded-full bg-mie-secondary/10 text-mie-secondary text-[10px] font-bold flex items-center gap-1 hover:underline"
+                            >
+                                <FileText size={10} /> {linkedCot.codigo}
+                            </Link>
+                        )}
+                        {linkedProj && (
+                            <Link
+                                href={`/proyectos/${linkedProj.id}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 text-[10px] font-bold flex items-center gap-1 hover:underline"
+                            >
+                                <FolderKanban size={10} /> Ver Proyecto
+                            </Link>
+                        )}
+                    </div>
+                )}
             </div>
         </div>
     );

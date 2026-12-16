@@ -28,6 +28,7 @@ import IngresosPanel from "@/components/proyectos/IngresosPanel";
 import InvoiceModal from "@/components/proyectos/InvoiceModal";
 import DocumentosPanel from "@/components/proyectos/DocumentosPanel";
 import ReportesClientePanel from "@/components/proyectos/ReportesClientePanel";
+import LinearPlanView from "@/components/proyectos/LinearPlanView";
 import { useGastosStore } from "@/lib/state/gastosStore";
 
 const ESTADO_PROYECTO_STYLES: Record<EstadoProyecto, { bg: string; text: string; label: string }> = {
@@ -59,7 +60,8 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
 
     // View tabs
     const [activeTab, setActiveTab] = useState<"tasks" | "reportes" | "flows" | "github" | "bitacora" | "finanzas" | "documentos">("tasks");
-    const [taskViewMode, setTaskViewMode] = useState<"board" | "list">("board");
+    const [taskViewMode, setTaskViewMode] = useState<"linear" | "board" | "list">("linear");
+    const [missingPlanInGithub, setMissingPlanInGithub] = useState(false);
 
     // Gastos store
     const { fetchGastos, gastos } = useGastosStore();
@@ -244,16 +246,29 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
         }
     };
 
-    const handleSyncPlan = async () => {
+    const handleSyncPlan = async (initIfMissing = false) => {
         if (!proyecto?.githubRepo) return;
         setIsSyncingPlan(true);
         try {
-            const res = await fetch(`/api/proyectos/${proyecto.id}/sync-plan`, { method: "POST" });
+            const res = await fetch(`/api/proyectos/${proyecto.id}/sync-plan`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ mode: initIfMissing ? "init" : "sync" }),
+            });
             const data = await res.json();
             if (res.ok && data.success) {
-                setToast({ message: `Sincronizado: ${data.phasesSynced} fases, ${data.tasksSynced} tareas, ${data.tasksDeleted} eliminadas`, type: "success" });
+                setMissingPlanInGithub(false);
+                setToast({
+                    message: data.initialized
+                        ? `Plan _BLUEPRINT/PLAN_DE_TRABAJO.md creado (${data.tasksSynced} tareas)`
+                        : `Sincronizado: ${data.phasesSynced} fases, ${data.tasksSynced} tareas`,
+                    type: "success",
+                });
                 loadTareas(proyecto.id);
                 loadMilestones(proyecto.id);
+            } else if (data.missingPlan) {
+                setMissingPlanInGithub(true);
+                setToast({ message: data.error || "Falta _BLUEPRINT/PLAN_DE_TRABAJO.md en GitHub", type: "info" });
             } else {
                 throw new Error(data.error || "Error al sincronizar");
             }
@@ -277,9 +292,27 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
                         <h1 className="text-2xl font-bold mb-1 font-display">{proyecto.titulo}</h1>
-                        <p className="text-sm text-muted-foreground flex items-center gap-2">
-                            <Cpu size={14} className="text-mie-blue" /> Client: {proyecto.clienteNombre}
-                        </p>
+                        <div className="text-sm text-muted-foreground flex flex-wrap items-center gap-2">
+                            <span className="flex items-center gap-1.5">
+                                <Cpu size={14} className="text-mie-blue" /> Cliente: {proyecto.clienteNombre}
+                            </span>
+                            {cotizacion && (
+                                <Link
+                                    href="/cotizaciones"
+                                    className="px-2 py-0.5 rounded-full bg-mie-secondary/10 text-mie-secondary text-[11px] font-bold hover:underline"
+                                >
+                                    Cotización: {cotizacion.codigo}
+                                </Link>
+                            )}
+                            {proyecto.leadId && (
+                                <Link
+                                    href="/kanban"
+                                    className="px-2 py-0.5 rounded-full bg-mie-primary/10 text-mie-primary text-[11px] font-bold hover:underline"
+                                >
+                                    Ver en Pipeline
+                                </Link>
+                            )}
+                        </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                         <label className="text-xs font-bold text-muted-foreground uppercase">Estado:</label>
@@ -573,28 +606,53 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                 </div>
                                 <div className="flex flex-wrap gap-2 items-center">
                                     <div className="flex bg-muted/50 p-1 rounded-xl mr-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => setTaskViewMode("linear")}
+                                            title="Vista tipo Linear por Fases"
+                                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors ${taskViewMode === "linear" ? "bg-card shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                                        >
+                                            <Layers size={13} /> Linear
+                                        </button>
                                         <button 
+                                            type="button"
                                             onClick={() => setTaskViewMode("board")}
+                                            title="Vista Kanban por Estado"
                                             className={`p-1.5 rounded-lg transition-colors ${taskViewMode === "board" ? "bg-card shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}
                                         >
                                             <Kanban size={14} />
                                         </button>
                                         <button 
+                                            type="button"
                                             onClick={() => setTaskViewMode("list")}
+                                            title="Vista Lista"
                                             className={`p-1.5 rounded-lg transition-colors ${taskViewMode === "list" ? "bg-card shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}
                                         >
                                             <List size={14} />
                                         </button>
                                     </div>
                                     {proyecto.githubRepo && (
-                                        <button 
-                                            onClick={handleSyncPlan}
-                                            disabled={isSyncingPlan}
-                                            className="bg-mie-blue/10 hover:bg-mie-blue/20 text-mie-blue px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors"
-                                        >
-                                            {isSyncingPlan ? <Loader2 size={14} className="animate-spin" /> : <Github size={14} />}
-                                            <span className="hidden sm:inline">{isSyncingPlan ? "Sincronizando..." : "Sincronizar Plan"}</span>
-                                        </button>
+                                        <>
+                                            <button 
+                                                type="button"
+                                                onClick={() => handleSyncPlan(false)}
+                                                disabled={isSyncingPlan}
+                                                className="bg-mie-blue/10 hover:bg-mie-blue/20 text-mie-blue px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors"
+                                            >
+                                                {isSyncingPlan ? <Loader2 size={14} className="animate-spin" /> : <Github size={14} />}
+                                                <span className="hidden sm:inline">{isSyncingPlan ? "Sincronizando..." : "Sincronizar Plan"}</span>
+                                            </button>
+                                            {missingPlanInGithub && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleSyncPlan(true)}
+                                                    disabled={isSyncingPlan}
+                                                    className="bg-amber-500/15 hover:bg-amber-500/25 text-amber-500 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors"
+                                                >
+                                                    <Plus size={13} /> Crear _BLUEPRINT/PLAN_DE_TRABAJO.md
+                                                </button>
+                                            )}
+                                        </>
                                     )}
                                     <button 
                                         onClick={() => setShowAiTask(true)}
@@ -611,7 +669,9 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                 </div>
                             </div>
                             
-                            {taskViewMode === "board" ? (
+                            {taskViewMode === "linear" ? (
+                                <LinearPlanView onTaskClick={(t) => setSelectedTask(t)} />
+                            ) : taskViewMode === "board" ? (
                                 <TaskBoard onTaskClick={(t) => setSelectedTask(t)} />
                             ) : (
                                 <div className="h-[500px]">
@@ -742,7 +802,11 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                 <IngresosPanel proyectoId={proyecto.id} monedaBase={cotizacion?.moneda || "COP"} />
                             </div>
                             <div className="bg-card ring-1 ring-border rounded-3xl p-6 shadow-sm">
-                                <GastosPanel proyectoId={proyecto.id} />
+                                <GastosPanel
+                                    proyectoId={proyecto.id}
+                                    valorProyecto={cotizacion?.totalProyectoCore || 0}
+                                    moneda={cotizacion?.moneda || "COP"}
+                                />
                             </div>
                         </div>
                     )}

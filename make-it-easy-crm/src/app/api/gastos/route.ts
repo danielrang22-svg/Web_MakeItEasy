@@ -36,10 +36,14 @@ export async function POST(request: NextRequest) {
         const newGasto = await prisma.gasto.create({
             data: {
                 concepto: body.concepto,
+                tipo: body.tipo === "COMPRA" ? "COMPRA" : "COSTO_ASOCIADO",
                 monto: Number(body.monto),
                 moneda: body.moneda || "COP",
                 fecha: body.fecha ? new Date(body.fecha) : undefined,
                 categoria: body.categoria || "GENERAL",
+                proveedorNombre: body.proveedorNombre || null,
+                referencia: body.referencia || null,
+                comprobanteUrl: body.comprobanteUrl || null,
                 recurrente: body.recurrente || false,
                 estado: body.estado || "PAGADO",
                 notas: body.notas || null,

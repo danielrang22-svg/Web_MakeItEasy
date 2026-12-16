@@ -1,7 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAuthRole } from "@/lib/auth";
 import prisma from "@/lib/prisma";
-import { fetchPlanFromGithub, parsePlanMarkdown, syncPlanToDb } from "@/lib/github/syncService";
+import {
+  commitPlanToGithub,
+  fetchPlanFromGithub,
+  parsePlanMarkdown,
+  syncPlanToDb,
+} from "@/lib/github/syncService";
+import { buildInitialPlanMarkdown } from "@/lib/github/planTemplate";
+import { recordProjectEvent } from "@/lib/notify";
 
 export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   try {
@@ -9,10 +16,14 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     if (!auth) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 
     const { id } = await props.params;
-    
-    // Get project
+    const body = await request.json().catch(() => ({}));
+    const mode = body.mode === "init" ? "init" : "sync";
+
     const project = await prisma.proyecto.findUnique({
-      where: { id }
+      where: { id },
+      include: {
+        cotizacion: { select: { tituloPropuesta: true, fasesJson: true } },
+      },
     });
 
     if (!project) {
@@ -23,22 +34,58 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
       return NextResponse.json({ error: "Este proyecto no tiene un repositorio de GitHub vinculado" }, { status: 400 });
     }
 
-    // Fetch plan
-    const markdown = await fetchPlanFromGithub(project.githubRepo);
-    
-    // Parse
-    const phases = parsePlanMarkdown(markdown);
-    
-    if (phases.length === 0) {
-      return NextResponse.json({ error: "No se encontraron fases en el plan de trabajo" }, { status: 400 });
+    if (mode === "init") {
+      const markdown = buildInitialPlanMarkdown(
+        project.cotizacion?.tituloPropuesta || project.titulo,
+        project.cotizacion?.fasesJson
+      );
+      await commitPlanToGithub(
+        project.githubRepo,
+        markdown,
+        "chore: initialize _BLUEPRINT/PLAN_DE_TRABAJO.md from Make It Easy CRM"
+      );
+      const phases = parsePlanMarkdown(markdown);
+      const result = await syncPlanToDb(project.id, phases);
+      await recordProjectEvent({
+        proyectoId: project.id,
+        autorNombre: auth.nombre,
+        autorEmail: auth.email,
+        entrada: `Plan de trabajo inicializado en _BLUEPRINT/PLAN_DE_TRABAJO.md (${result.tasksSynced} tareas).`,
+        webhookEvent: "proyecto.plan_inicializado",
+      });
+      return NextResponse.json({ ...result, initialized: true });
     }
 
-    // Sync
+    let markdown: string;
+    try {
+      markdown = await fetchPlanFromGithub(project.githubRepo);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "No se encontró _BLUEPRINT/PLAN_DE_TRABAJO.md";
+      if (msg.includes("No se pudo encontrar el plan de trabajo")) {
+        return NextResponse.json(
+          {
+            error: "El repositorio aún no tiene _BLUEPRINT/PLAN_DE_TRABAJO.md. Puedes inicializarlo automáticamente desde la cotización.",
+            missingPlan: true,
+          },
+          { status: 404 }
+        );
+      }
+      throw err;
+    }
+
+    const phases = parsePlanMarkdown(markdown);
+    if (phases.length === 0) {
+      return NextResponse.json(
+        { error: "No se encontraron fases (## FASE ...) en _BLUEPRINT/PLAN_DE_TRABAJO.md", missingPlan: true },
+        { status: 400 }
+      );
+    }
+
     const result = await syncPlanToDb(project.id, phases);
-    
     return NextResponse.json(result);
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error en POST /api/proyectos/[id]/sync-plan:", error);
-    return NextResponse.json({ error: error.message || "Error interno del servidor al sincronizar" }, { status: 500 });
+    const msg = error instanceof Error ? error.message : "Error interno del servidor al sincronizar";
+    return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

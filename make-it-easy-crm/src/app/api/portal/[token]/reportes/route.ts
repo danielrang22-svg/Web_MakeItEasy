@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { recordProjectEvent } from "@/lib/notify";
+import { getReportNotificationRecipients, sendNotificationEmail } from "@/lib/email";
 import {
   checkPortalRateLimit,
   mapEstadoCliente,
@@ -35,7 +36,7 @@ export async function POST(
 
     const proyecto = await prisma.proyecto.findUnique({
       where: { portalToken: token },
-      select: { id: true, portalActivo: true },
+      select: { id: true, titulo: true, clienteNombre: true, desarrolladorEmail: true, portalActivo: true },
     });
 
     if (!proyecto || !proyecto.portalActivo) {
@@ -87,6 +88,16 @@ export async function POST(
         prioridad: data.prioridad,
         titulo: data.titulo,
       },
+    });
+
+    const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://crm.makeiteasycol.com").replace(/\/$/, "");
+    const projectUrl = `${appUrl}/proyectos/${proyecto.id}`;
+    const tipoLabel = data.tipo === "bug" ? "Bug" : "Ajuste";
+    void sendNotificationEmail({
+      to: getReportNotificationRecipients(proyecto.desarrolladorEmail),
+      subject: `[${tipoLabel}] ${proyecto.titulo} — ${data.titulo}`,
+      text: `El cliente ${data.reportadoPorNombre} (${proyecto.clienteNombre}) reportó un ${tipoLabel} en el proyecto "${proyecto.titulo}":\n\nTítulo: ${data.titulo}\nDescripción: ${data.descripcion || "Sin descripción"}\nAdjuntos: ${data.evidencias.length}\n\nRevisar en el CRM: ${projectUrl}`,
+      html: `<div style="font-family:sans-serif;max-width:560px"><h3>Nuevo ${tipoLabel} reportado por el cliente</h3><p><strong>Proyecto:</strong> ${proyecto.titulo} (${proyecto.clienteNombre})</p><p><strong>Reportado por:</strong> ${data.reportadoPorNombre}${data.reportadoPorEmail ? ` (${data.reportadoPorEmail})` : ""}</p><p><strong>Título:</strong> ${data.titulo}</p><p><strong>Descripción:</strong> ${data.descripcion || "Sin descripción"}</p><p><strong>Evidencias adjuntas:</strong> ${data.evidencias.length}</p><p><a href="${projectUrl}" style="display:inline-block;padding:10px 16px;background:#2563eb;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold">Abrir proyecto en el CRM</a></p></div>`,
     });
 
     return NextResponse.json(
