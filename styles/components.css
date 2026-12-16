@@ -91,12 +91,12 @@
   gap: 1rem;
 }
 
-/* Compact desktop nav: 11 links + actions must fit 1280px */
+/* Compact desktop nav: 11 links + actions must fit 1280px (min 11px floor) */
 @media (max-width: 1600px) {
-  .nav-inner { gap: 1rem; }
-  .nav-links { gap: 0.5rem; padding: 0 0.5rem; }
-  .nav-link { font-size: 0.55rem; letter-spacing: 0.06em; }
-  .nav-actions { gap: 0.6rem; flex-shrink: 0; }
+  .nav-inner { gap: 0.85rem; }
+  .nav-links { gap: 0.55rem; padding: 0 0.5rem; }
+  .nav-link { font-size: 0.7rem; letter-spacing: 0.03em; }
+  .nav-actions { gap: 0.55rem; flex-shrink: 0; }
 }
 
 /* Lang Switcher */
