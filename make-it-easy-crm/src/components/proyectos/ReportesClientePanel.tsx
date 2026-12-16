@@ -44,6 +44,7 @@ export default function ReportesClientePanel({
 
   const [portalBusy, setPortalBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copiedWa, setCopiedWa] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [filterOrigen, setFilterOrigen] = useState<"all" | "CLIENTE" | "COMERCIAL">("all");
   const [filterTipo, setFilterTipo] = useState<"all" | "bug" | "ajuste">("all");
@@ -95,6 +96,27 @@ export default function ReportesClientePanel({
     navigator.clipboard.writeText(portalUrl);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleCopyWhatsappNotice = () => {
+    if (!portalUrl) return;
+    const allReports = tareas.filter(
+      (t) =>
+        t.origen === "CLIENTE" ||
+        t.origen === "COMERCIAL" ||
+        t.tipo === "bug" ||
+        t.tipo === "ajuste"
+    );
+    const done = allReports.filter((t) => t.estado === "COMPLETADO").length;
+    const open = allReports.length - done;
+    const msg =
+      `Hola ${proyecto.clienteNombre}, te compartimos el avance de ajustes de *${proyecto.titulo}*:\n` +
+      `• Resueltos: ${done}\n` +
+      `• En curso / pendientes: ${open}\n\n` +
+      `Puedes revisar el detalle o reportar nuevos ajustes/bugs aquí:\n${portalUrl}`;
+    navigator.clipboard.writeText(msg);
+    setCopiedWa(true);
+    setTimeout(() => setCopiedWa(false), 2000);
   };
 
   const handleCreateCommercialReport = async (values: ReporteFormValues) => {
@@ -189,6 +211,13 @@ export default function ReportesClientePanel({
               >
                 {copied ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
                 {copied ? "Copiado" : "Copiar enlace"}
+              </button>
+              <button
+                onClick={handleCopyWhatsappNotice}
+                className="px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 hover:bg-emerald-500/25 text-xs font-bold flex items-center gap-1.5"
+              >
+                {copiedWa ? <Check size={13} /> : <MessageSquare size={13} />}
+                {copiedWa ? "Mensaje copiado" : "Aviso WhatsApp"}
               </button>
               <a
                 href={`/reporte/${proyecto.portalToken}`}

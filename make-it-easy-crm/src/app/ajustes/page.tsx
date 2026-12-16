@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Settings, Moon, Sun, Trash2, Download, Database, FileSpreadsheet, Users, Sparkles, Plus, Eye, EyeOff, Check, X, Pencil, Zap, AlertCircle } from "lucide-react";
+import { Settings, Moon, Sun, Trash2, Download, Database, FileSpreadsheet, Users, Sparkles, Plus, Eye, EyeOff, Check, X, Pencil, Zap, AlertCircle, Lock, ShieldCheck } from "lucide-react";
 import { ConfirmDialog, Toast, Modal } from "@/components/ui/SharedUI";
 import { useLeadsStore } from "@/lib/state/leadsStore";
 
@@ -68,13 +68,52 @@ export default function AjustesPage() {
     const [deletingAgent, setDeletingAgent] = useState<AgentRow | null>(null);
     const [agentForm, setAgentForm] = useState({ nombre: "", descripcion: "", proposito: "cotizaciones", systemPrompt: "", connectionId: "", activo: false });
     const [agentLoading, setAgentLoading] = useState(false);
+
+    // Self password change & VPS health
+    const [currentPassword, setCurrentPassword] = useState("");
+    const [newPassword, setNewPassword] = useState("");
+    const [pwLoading, setPwLoading] = useState(false);
+    const [health, setHealth] = useState<{
+        githubToken: boolean;
+        githubWebhookSecret: boolean;
+        appUrlConfigured: boolean;
+        appUrl: string | null;
+        openaiEnvOrDb: boolean;
+        pagespeedKey: boolean;
+        googlePlacesKey: boolean;
+        notifyWebhook: boolean;
+        localProjectsDir: boolean;
+    } | null>(null);
     // ─────────────────────────────────────────────────────────────
 
     useEffect(() => {
         loadLeads();
         loadAiConfigs();
         loadAgents();
+        fetch("/api/admin/health").then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) setHealth(d); }).catch(() => {});
     }, [loadLeads]);
+
+    async function handleChangeOwnPassword(e: React.FormEvent) {
+        e.preventDefault();
+        setPwLoading(true);
+        try {
+            const res = await fetch("/api/auth/password", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ currentPassword, newPassword }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                setToast({ message: data.error || "Error al cambiar contraseña", type: "error" });
+                return;
+            }
+            setCurrentPassword("");
+            setNewPassword("");
+            setToast({ message: "Contraseña actualizada correctamente", type: "success" });
+        } finally {
+            setPwLoading(false);
+        }
+    }
 
     async function loadAiConfigs() {
         try {
@@ -489,6 +528,78 @@ export default function AjustesPage() {
                         </div>
                     </button>
                 </div>
+
+                {/* Cambiar mi contraseña */}
+                <div className="bg-card ring-1 ring-border rounded-2xl overflow-hidden">
+                    <h3 className="px-5 pt-4 pb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                        <Lock size={12} className="text-mie-primary" /> Cambiar mi Contraseña
+                    </h3>
+                    <form onSubmit={handleChangeOwnPassword} className="px-5 py-4 space-y-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <input
+                                type="password"
+                                required
+                                value={currentPassword}
+                                onChange={(e) => setCurrentPassword(e.target.value)}
+                                placeholder="Contraseña actual"
+                                className="px-3 py-2.5 rounded-xl bg-muted/40 border border-border text-sm outline-none focus:ring-2 focus:ring-mie-primary"
+                            />
+                            <input
+                                type="password"
+                                required
+                                minLength={8}
+                                value={newPassword}
+                                onChange={(e) => setNewPassword(e.target.value)}
+                                placeholder="Nueva contraseña (mín. 8 chars)"
+                                className="px-3 py-2.5 rounded-xl bg-muted/40 border border-border text-sm outline-none focus:ring-2 focus:ring-mie-primary"
+                            />
+                        </div>
+                        <button
+                            type="submit"
+                            disabled={pwLoading}
+                            className="px-4 py-2 rounded-xl bg-mie-primary text-white text-xs font-bold hover:bg-mie-primary/90 disabled:opacity-60"
+                        >
+                            {pwLoading ? "Actualizando..." : "Actualizar contraseña"}
+                        </button>
+                    </form>
+                </div>
+
+                {/* Estado de Integraciones (VPS) */}
+                {health && (
+                    <div className="bg-card ring-1 ring-border rounded-2xl overflow-hidden">
+                        <h3 className="px-5 pt-4 pb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                            <ShieldCheck size={12} className="text-emerald-500" /> Estado de Integraciones (Servidor)
+                        </h3>
+                        <div className="px-5 py-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                            {[
+                                { label: "GitHub Token (repos y sync)", ok: health.githubToken },
+                                { label: "GitHub Webhook Secret (HMAC)", ok: health.githubWebhookSecret },
+                                { label: `URL Pública (${health.appUrl || "sin definir"})`, ok: health.appUrlConfigured },
+                                { label: "IA (OpenAI env o Conexiones)", ok: health.openaiEnvOrDb },
+                                { label: "PageSpeed Insights (Radar)", ok: health.pagespeedKey },
+                                { label: "Google Places (Teléfonos)", ok: health.googlePlacesKey },
+                                { label: "Alertas n8n (NOTIFY_WEBHOOK_URL)", ok: health.notifyWebhook },
+                                { label: "Clonado local (LOCAL_PROJECTS_DIR)", ok: health.localProjectsDir },
+                            ].map((item) => (
+                                <div
+                                    key={item.label}
+                                    className="flex items-center justify-between px-3 py-2 rounded-xl bg-muted/30 border border-border"
+                                >
+                                    <span className="text-muted-foreground truncate pr-2">{item.label}</span>
+                                    <span
+                                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                                            item.ok
+                                                ? "bg-emerald-500/15 text-emerald-500"
+                                                : "bg-amber-500/15 text-amber-500"
+                                        }`}
+                                    >
+                                        {item.ok ? "Activo" : "Pendiente"}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )}
 
                 {/* Info */}
                 <div className="bg-card ring-1 ring-border rounded-2xl overflow-hidden">
