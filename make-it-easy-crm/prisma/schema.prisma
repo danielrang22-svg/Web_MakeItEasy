@@ -63,7 +63,7 @@ model Contacto {
   id                 String   @id @default(uuid())
   nombre             String
   cargo              String
-  empresaId          String
+  empresaId          String?
   empresaNombre      String
   telefono           String
   telefono2          String
@@ -74,7 +74,7 @@ model Contacto {
   fechaCreacion      DateTime @default(now())
   fechaActualizacion DateTime @updatedAt
 
-  empresa       Empresa       @relation(fields: [empresaId], references: [id])
+  empresa       Empresa?      @relation(fields: [empresaId], references: [id], onDelete: SetNull)
   interacciones Interaccion[]
 
   @@index([empresaId])
@@ -433,15 +433,19 @@ model RadarUsageDay {
 }
 
 model Gasto {
-  id         String   @id @default(uuid())
-  concepto   String // Ej: "Suscripción n8n", "Pago Freelancer"
-  monto      Float
-  moneda     String   @default("COP")
-  fecha      DateTime @default(now())
-  categoria  String   @default("GENERAL") // Ej: "SUSCRIPCION", "TERCEROS", "SOFTWARE"
-  recurrente Boolean  @default(false) // Para saber si es un pago mensual/anual
-  estado     String   @default("PAGADO") // "PENDIENTE" | "PAGADO"
-  notas      String?
+  id              String   @id @default(uuid())
+  concepto        String // Ej: "Suscripción n8n", "Pago Freelancer"
+  tipo            String   @default("COSTO_ASOCIADO") // "COSTO_ASOCIADO" | "COMPRA"
+  monto           Float
+  moneda          String   @default("COP")
+  fecha           DateTime @default(now())
+  categoria       String   @default("GENERAL") // Ej: "SUSCRIPCION", "TERCEROS", "SOFTWARE", "COMPRA"
+  proveedorNombre String?
+  referencia      String?
+  comprobanteUrl  String?
+  recurrente      Boolean  @default(false) // Para saber si es un pago mensual/anual
+  estado          String   @default("PAGADO") // "PENDIENTE" | "PAGADO"
+  notas           String?
 
   proyectoId  String?
   proveedorId String?

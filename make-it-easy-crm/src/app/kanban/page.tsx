@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useLeadsStore, getFilteredLeads } from "@/lib/state/leadsStore";
 import { useCotizacionesStore } from "@/lib/state/cotizacionesStore";
+import { useProyectosStore } from "@/lib/state/proyectosStore";
 import { Lead, Etapa, LeadCreateData, CotizacionCreateData, CotizacionUpdateData } from "@/lib/types";
 import KanbanBoard from "@/components/kanban/KanbanBoard";
 import LeadForm from "@/components/leads/LeadForm";
@@ -13,6 +14,8 @@ import { PIPELINE_STAGES } from "@/lib/constants";
 export default function KanbanPage() {
     const store = useLeadsStore();
     const { loadLeads, searchQuery, setSearchQuery, updateLead, createLead } = store;
+    const { loadCotizaciones } = useCotizacionesStore();
+    const { loadProyectos } = useProyectosStore();
     const filteredLeads = getFilteredLeads(store);
     const [viewMode, setViewMode] = useState<"kanban" | "lista">("kanban");
     const [editingLead, setEditingLead] = useState<Lead | null>(null);
@@ -21,7 +24,9 @@ export default function KanbanPage() {
 
     useEffect(() => {
         loadLeads();
-    }, [loadLeads]);
+        loadCotizaciones();
+        loadProyectos();
+    }, [loadLeads, loadCotizaciones, loadProyectos]);
 
     function handleCardClick(lead: Lead) {
         setEditingLead(lead);

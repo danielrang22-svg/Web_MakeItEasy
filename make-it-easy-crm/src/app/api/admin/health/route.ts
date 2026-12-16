@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { verifyAuthRole } from "@/lib/auth";
 import { getDriveParentFolderId, isGoogleDriveConfigured } from "@/lib/drive/googleDrive";
+import { isEmailConfigured } from "@/lib/email";
 
 /**
  * GET /api/admin/health
@@ -30,5 +31,6 @@ export async function GET(request: NextRequest) {
     localProjectsDir: Boolean(process.env.LOCAL_PROJECTS_DIR),
     googleDriveConfigured: isGoogleDriveConfigured(),
     googleDriveParentFolderId: getDriveParentFolderId(),
+    emailConfigured: isEmailConfigured(),
   });
 }

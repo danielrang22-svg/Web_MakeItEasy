@@ -72,7 +72,7 @@ export default function ReporteForm({
     }
   };
 
-  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+  const handlePaste = (e: React.ClipboardEvent<HTMLElement>) => {
     const items = e.clipboardData?.items;
     if (!items) return;
     for (let i = 0; i < items.length; i++) {
@@ -131,7 +131,7 @@ export default function ReporteForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} onPaste={handlePaste} className="space-y-4">
       <div className="grid grid-cols-2 gap-2 sm:gap-3">
         <button
           type="button"
@@ -232,12 +232,11 @@ export default function ReporteForm({
           rows={4}
           value={descripcion}
           onChange={(e) => setDescripcion(e.target.value)}
-          onPaste={handlePaste}
-          placeholder="Describe qué necesitas o qué ocurrió. Puedes pegar capturas de pantalla directamente aquí (Ctrl+V)..."
-          className="w-full text-sm px-3 py-2.5 rounded-xl bg-background border border-border outline-none focus:ring-2 focus:ring-mie-primary resize-y"
+          placeholder="Describe qué ocurre o qué ajuste necesitas. Puedes pegar capturas directamente con Ctrl+V."
+          className="w-full text-sm px-3 py-2.5 rounded-xl bg-background border border-border outline-none focus:ring-2 focus:ring-mie-primary"
         />
         <p className="text-[11px] text-muted-foreground mt-1">
-          Tip: copia una captura de pantalla y pégala con Ctrl+V dentro del cuadro de texto (máx. 5 MB por archivo).
+          Tip: copia una captura de pantalla y presiona <strong>Ctrl+V</strong> en cualquier parte del formulario para adjuntarla automáticamente (máx. 5 MB por archivo).
         </p>
       </div>
 

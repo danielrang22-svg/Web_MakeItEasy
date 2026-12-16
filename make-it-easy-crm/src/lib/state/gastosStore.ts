@@ -3,10 +3,14 @@ import { create } from 'zustand';
 export interface Gasto {
     id: string;
     concepto: string;
+    tipo?: string;
     monto: number;
     moneda: string;
     fecha: string;
     categoria: string;
+    proveedorNombre?: string | null;
+    referencia?: string | null;
+    comprobanteUrl?: string | null;
     recurrente: boolean;
     estado: string;
     notas?: string | null;
