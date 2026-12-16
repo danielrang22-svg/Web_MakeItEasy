@@ -1,4 +1,5 @@
 import { formatCurrency } from "@/lib/constants";
+import { SIGNATURE_ASSETS } from "./signatureAssets";
 
 export type TipoDocumentoLegal = "CONTRATO_Y_NDA" | "CONTRATO" | "NDA";
 export type EntidadFirmante = "VIBRAND" | "MAKE_IT_EASY";
@@ -24,7 +25,7 @@ export const ENTIDADES_LEGALES: Record<EntidadFirmante, EntidadLegalConfig> = {
     representante: "Aleida López",
     cedula: "37.695.799",
     cargo: "Representante Legal",
-    firmaImg: "/signatures/firma-aleida-lopez.png",
+    firmaImg: SIGNATURE_ASSETS.aleida,
     etiqueta: "Make It Easy / Vibrand Col S.A.S. (Aleida López · C.C. 37.695.799)",
   },
   MAKE_IT_EASY: {
@@ -35,7 +36,7 @@ export const ENTIDADES_LEGALES: Record<EntidadFirmante, EntidadLegalConfig> = {
     representante: "Daniel Rangel",
     cedula: "",
     cargo: "Representante Legal",
-    firmaImg: "/signatures/firma-daniel-rangel.png",
+    firmaImg: SIGNATURE_ASSETS.daniel,
     etiqueta: "Solo Make It Easy S.A.S. (Daniel Rangel)",
   },
 };

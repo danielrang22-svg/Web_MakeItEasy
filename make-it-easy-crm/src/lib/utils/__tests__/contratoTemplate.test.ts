@@ -27,7 +27,7 @@ test("genera Contrato + NDA con Vibrand Col S.A.S. y Aleida López por defecto",
   assert.ok(doc.includes("901.954.463"));
   assert.ok(doc.includes("Aleida López"));
   assert.ok(doc.includes("37.695.799"));
-  assert.equal(ENTIDADES_LEGALES.VIBRAND.firmaImg, "/signatures/firma-aleida-lopez.png");
+  assert.ok(ENTIDADES_LEGALES.VIBRAND.firmaImg.startsWith("data:image/png;base64,"));
 });
 
 test("permite generar solo con Make It Easy S.A.S. y Daniel Rangel", () => {
@@ -40,7 +40,7 @@ test("permite generar solo con Make It Easy S.A.S. y Daniel Rangel", () => {
   assert.ok(doc.includes("901.452.731-2"));
   assert.ok(doc.includes("Daniel Rangel"));
   assert.ok(!doc.includes("ANEXO 1: ACUERDO DE CONFIDENCIALIDAD"));
-  assert.equal(ENTIDADES_LEGALES.MAKE_IT_EASY.firmaImg, "/signatures/firma-daniel-rangel.png");
+  assert.ok(ENTIDADES_LEGALES.MAKE_IT_EASY.firmaImg.startsWith("data:image/png;base64,"));
 });
 
 test("permite generar un NDA independiente sin cláusulas comerciales", () => {
