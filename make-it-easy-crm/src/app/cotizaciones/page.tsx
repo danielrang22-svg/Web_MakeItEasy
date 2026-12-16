@@ -15,8 +15,9 @@ import ImportQuoteModal from "@/components/cotizaciones/ImportQuoteModal";
 import {
     Search, FileText, Plus, Pencil, Trash2, Eye, Download,
     Building2, User, DollarSign, Cpu, CheckCircle, Clock, Filter, X, ArrowRight, Archive, Sparkles,
-    ChevronDown, Send, Users, Link2, UploadCloud, Github
+    ChevronDown, Send, Users, Link2, UploadCloud, Github, MessageCircle
 } from "lucide-react";
+import { TipoDocumentoLegal, EntidadFirmante, ENTIDADES_LEGALES } from "@/lib/utils/contratoTemplate";
 import { CotizacionView } from "@/components/cotizaciones/CotizacionView";
 import AIBriefInput, { AiProposal } from "@/components/cotizaciones/AIBriefInput";
 import QuotationForm from "@/components/cotizaciones/QuotationForm";
@@ -82,6 +83,8 @@ export default function CotizacionesPage() {
 
     // Contract generation state
     const [contractModalCot, setContractModalCot] = useState<Cotizacion | null>(null);
+    const [contractTipo, setContractTipo] = useState<TipoDocumentoLegal>("CONTRATO_Y_NDA");
+    const [contractEntidad, setContractEntidad] = useState<EntidadFirmante>("VIBRAND");
     const [contractTrm, setContractTrm] = useState("1");
     const [contractPago, setContractPago] = useState("50% de anticipo para iniciar el desarrollo y 50% contra entrega final y puesta en marcha.");
     const [generatedContractUrl, setGeneratedContractUrl] = useState<string | null>(null);
@@ -90,6 +93,8 @@ export default function CotizacionesPage() {
 
     function openGenerateContract(cot: Cotizacion) {
         setContractModalCot(cot);
+        setContractTipo("CONTRATO_Y_NDA");
+        setContractEntidad("VIBRAND");
         setContractTrm(cot.moneda === "USD" ? "4000" : "1");
         setContractPago("50% de anticipo para iniciar el desarrollo y 50% contra entrega final y puesta en marcha.");
         setGeneratedContractUrl(null);
@@ -186,6 +191,8 @@ export default function CotizacionesPage() {
                     cotizacionId: contractModalCot.id,
                     trmAplicada: parseFloat(contractTrm) || 1.0,
                     condicionesPago: contractPago,
+                    tipo: contractTipo,
+                    entidadFirmante: contractEntidad,
                 }),
             });
 
@@ -193,9 +200,10 @@ export default function CotizacionesPage() {
                 const contrato = await res.json();
                 const publicLink = `${window.location.origin}/contrato/${contrato.id}`;
                 setGeneratedContractUrl(publicLink);
-                // Auto-update quote status to APROBADA_CLIENTE
-                await updateCotizacion(contractModalCot.id, { estado: EstadoCotizacion.APROBADA_CLIENTE });
-                setToast({ message: "Contrato generado con éxito", type: "success" });
+                if (contractTipo !== "NDA") {
+                    await updateCotizacion(contractModalCot.id, { estado: EstadoCotizacion.APROBADA_CLIENTE });
+                }
+                setToast({ message: "Documento legal generado con éxito", type: "success" });
             } else {
                 const err = await res.json().catch(() => ({}));
                 setToast({ message: err.error || "Error al generar contrato", type: "error" });
@@ -935,6 +943,34 @@ export default function CotizacionesPage() {
                                     </div>
                                 </div>
 
+                                <div className="space-y-1.5">
+                                    <label className="block text-xs font-bold uppercase text-muted-foreground">Entidad que contrata y firma *</label>
+                                    <select
+                                        value={contractEntidad}
+                                        onChange={(e) => setContractEntidad(e.target.value as EntidadFirmante)}
+                                        className="w-full px-3 py-2.5 bg-[#1C2638] text-white border border-border rounded-xl outline-none text-xs focus:ring-2 focus:ring-mie-primary"
+                                    >
+                                        <option value="VIBRAND">{ENTIDADES_LEGALES.VIBRAND.etiqueta}</option>
+                                        <option value="MAKE_IT_EASY">{ENTIDADES_LEGALES.MAKE_IT_EASY.etiqueta}</option>
+                                    </select>
+                                    <p className="text-[10px] text-muted-foreground">
+                                        NIT: <strong>{ENTIDADES_LEGALES[contractEntidad].nit}</strong> · Firma predeterminada de <strong>{ENTIDADES_LEGALES[contractEntidad].representante}</strong>.
+                                    </p>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <label className="block text-xs font-bold uppercase text-muted-foreground">Documento a generar *</label>
+                                    <select
+                                        value={contractTipo}
+                                        onChange={(e) => setContractTipo(e.target.value as TipoDocumentoLegal)}
+                                        className="w-full px-3 py-2.5 bg-[#1C2638] text-white border border-border rounded-xl outline-none text-xs focus:ring-2 focus:ring-mie-primary"
+                                    >
+                                        <option value="CONTRATO_Y_NDA">Contrato + Acuerdo de Confidencialidad (NDA) en un link</option>
+                                        <option value="CONTRATO">Solo Contrato de Servicios</option>
+                                        <option value="NDA">Solo Acuerdo de Confidencialidad (NDA)</option>
+                                    </select>
+                                </div>
+
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
                                         <label className="block text-xs font-bold uppercase text-muted-foreground mb-1.5">Moneda Cotizada</label>
@@ -1011,7 +1047,7 @@ export default function CotizacionesPage() {
 
                                 <div className="p-4 bg-muted/40 border border-border rounded-2xl text-left space-y-2 mt-4">
                                     <label className="block text-xs font-bold uppercase text-muted-foreground">Enlace público de firma para el cliente:</label>
-                                    <div className="flex gap-2">
+                                    <div className="flex flex-wrap gap-2">
                                         <input 
                                             type="text" 
                                             readOnly 
@@ -1025,6 +1061,14 @@ export default function CotizacionesPage() {
                                         >
                                             {copiedContract ? "Copiado!" : "Copiar"}
                                         </button>
+                                        <a
+                                            href={`https://wa.me/?text=${encodeURIComponent(`Hola ${contractModalCot.contactoNombre || ""}, te comparto el enlace para revisar y firmar desde tu celular (${ENTIDADES_LEGALES[contractEntidad].marcaComercial}): ${generatedContractUrl}`)}`}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition-all flex items-center gap-1.5"
+                                        >
+                                            <MessageCircle size={13} /> WhatsApp
+                                        </a>
                                     </div>
                                 </div>
 

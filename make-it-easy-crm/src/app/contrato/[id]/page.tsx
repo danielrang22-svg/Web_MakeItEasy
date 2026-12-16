@@ -3,7 +3,8 @@
 import { useEffect, useState, use } from "react";
 import Link from "next/link";
 import { Contrato } from "@/lib/types";
-import { formatCurrency } from "@/lib/constants";
+import { ENTIDADES_LEGALES, EntidadFirmante } from "@/lib/utils/contratoTemplate";
+import SignaturePad from "@/components/contratos/SignaturePad";
 import { FileText, ShieldCheck, Download, Fingerprint, Globe, User, AlertCircle, CheckCircle } from "lucide-react";
 
 export default function ContratoClientePage({ params }: { params: Promise<{ id: string }> }) {
@@ -17,6 +18,7 @@ export default function ContratoClientePage({ params }: { params: Promise<{ id: 
   // Form State
   const [nombre, setNombre] = useState("");
   const [cedula, setCedula] = useState("");
+  const [firmaClienteImg, setFirmaClienteImg] = useState<string | null>(null);
   const [isSigning, setIsSigning] = useState(false);
   const [signSuccess, setSignSuccess] = useState(false);
 
@@ -42,7 +44,7 @@ export default function ContratoClientePage({ params }: { params: Promise<{ id: 
 
   const handleSign = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nombre.trim() || !cedula.trim()) return;
+    if (!nombre.trim() || !cedula.trim() || !firmaClienteImg) return;
 
     setIsSigning(true);
     try {
@@ -52,6 +54,7 @@ export default function ContratoClientePage({ params }: { params: Promise<{ id: 
         body: JSON.stringify({
           nombreFirmante: nombre.trim(),
           cedulaFirmante: cedula.trim(),
+          firmaClienteImg,
         }),
       });
 
@@ -99,6 +102,9 @@ export default function ContratoClientePage({ params }: { params: Promise<{ id: 
   }
 
   const isFirmado = contrato.estado === "FIRMADO";
+  const entidadKey: EntidadFirmante =
+    contrato.entidadFirmante === "MAKE_IT_EASY" ? "MAKE_IT_EASY" : "VIBRAND";
+  const entidad = ENTIDADES_LEGALES[entidadKey];
 
   return (
     <div className="min-h-screen bg-[#0B111B] text-foreground p-4 md:p-8 w-full flex justify-center overflow-y-auto">
@@ -138,21 +144,23 @@ export default function ContratoClientePage({ params }: { params: Promise<{ id: 
       <div className="w-full max-w-4xl space-y-6 print-container">
         
         {/* Navigation & Header Actions - hidden during print */}
-        <div className="flex items-center justify-between no-print bg-[#131B2A] border border-[#212E46] p-4 rounded-2xl shadow-md">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-mie-secondary/15 rounded-xl flex items-center justify-center text-mie-secondary">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print bg-[#131B2A] border border-[#212E46] p-4 rounded-2xl shadow-md">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 shrink-0 bg-mie-secondary/15 rounded-xl flex items-center justify-center text-mie-secondary">
               <FileText size={20} />
             </div>
-            <div>
-              <h1 className="font-bold text-sm text-white">Contrato Digital - {contrato.cotizacion?.codigo}</h1>
-              <p className="text-[11px] text-muted-foreground">Make It Easy · Portal de Clientes</p>
+            <div className="min-w-0">
+              <h1 className="font-bold text-sm text-white truncate">
+                {contrato.tipo === "NDA" ? "Acuerdo de Confidencialidad" : "Contrato Digital"} - {contrato.cotizacion?.codigo}
+              </h1>
+              <p className="text-[11px] text-muted-foreground truncate">{entidad.marcaComercial} · Portal de Clientes</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={handlePrint}
-              className="bg-card text-foreground px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-2 shadow-sm ring-1 ring-border hover:bg-surface-bright hover:text-white transition-all"
+              className="w-full sm:w-auto justify-center bg-card text-foreground px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-2 shadow-sm ring-1 ring-border hover:bg-surface-bright hover:text-white transition-all"
             >
               <Download size={14} /> Descargar PDF / Imprimir
             </button>
@@ -160,16 +168,16 @@ export default function ContratoClientePage({ params }: { params: Promise<{ id: 
         </div>
 
         {/* The Contract Paper Sheet */}
-        <div className="contract-sheet bg-white text-[#2D3748] p-8 md:p-12 rounded-3xl shadow-xl border border-gray-200 font-serif leading-relaxed space-y-6">
+        <div className="contract-sheet bg-white text-[#2D3748] p-5 sm:p-8 md:p-12 rounded-3xl shadow-xl border border-gray-200 font-serif leading-relaxed space-y-6">
           
           {/* Logo / Company header */}
-          <div className="flex justify-between items-start border-b pb-6 border-gray-200">
+          <div className="flex flex-col sm:flex-row justify-between items-start gap-3 border-b pb-6 border-gray-200">
             <div>
-              <p className="font-sans font-black text-xl text-[#1A365D] tracking-tight">MAKE IT EASY</p>
+              <p className="font-sans font-black text-xl text-[#1A365D] tracking-tight">{entidad.marcaComercial}</p>
               <p className="font-sans text-[10px] text-gray-500 uppercase tracking-widest font-bold">Smart Automation Solutions</p>
             </div>
-            <div className="text-right font-sans text-xs text-gray-500 space-y-0.5">
-              <p>NIT: 901.452.731-2</p>
+            <div className="sm:text-right font-sans text-xs text-gray-500 space-y-0.5">
+              <p>NIT: {entidad.nit}</p>
               <p>Email: legal@makeiteasycol.com</p>
               <p>Fecha: {new Date(contrato.fechaCreacion).toLocaleDateString()}</p>
             </div>
@@ -245,16 +253,22 @@ export default function ContratoClientePage({ params }: { params: Promise<{ id: 
           {/* Legal Signatures / Stamp */}
           <div className="border-t border-gray-200 pt-8 mt-12 grid grid-cols-1 md:grid-cols-2 gap-8 font-sans">
             {/* Provider Signature */}
-            <div className="space-y-4">
+            <div className="space-y-3">
               <p className="text-xs uppercase tracking-wider text-gray-500 font-bold">Por el Proveedor:</p>
-              <div className="h-16 flex items-end">
-                <div className="border-b border-gray-400 w-full pb-2">
-                  <p className="font-mono text-xs italic text-[#1A365D] font-bold">Daniel Rangel - Representante Legal</p>
-                </div>
+              <div className="border-b border-gray-400 w-full pb-2 space-y-1">
+                <img
+                  src={entidad.firmaImg}
+                  alt={`Firma ${entidad.representante}`}
+                  className="h-16 w-auto max-w-[220px] object-contain"
+                />
+                <p className="font-mono text-xs italic text-[#1A365D] font-bold">
+                  {entidad.representante} - {entidad.cargo}
+                </p>
               </div>
               <div className="text-[10px] text-gray-500 space-y-0.5">
-                <p className="font-bold text-gray-700">MAKE IT EASY S.A.S.</p>
-                <p>Firma autorizada por plataforma</p>
+                <p className="font-bold text-gray-700">{entidad.razonSocial}</p>
+                <p>NIT: {entidad.nit}{entidad.cedula ? ` · C.C. ${entidad.cedula}` : ""}</p>
+                <p>Firma autorizada y estampada por plataforma</p>
               </div>
             </div>
 
@@ -263,13 +277,20 @@ export default function ContratoClientePage({ params }: { params: Promise<{ id: 
               <p className="text-xs uppercase tracking-wider text-gray-500 font-bold">Por el Cliente:</p>
               {isFirmado ? (
                 <div className="space-y-4">
-                  <div className="h-16 flex items-end">
-                    <div className="border-b border-emerald-500 w-full pb-2 relative">
+                  <div className="min-h-16 flex items-end">
+                    <div className="border-b border-emerald-500 w-full pb-2 relative space-y-1">
                       {/* Signature check badge */}
-                      <div className="absolute right-0 bottom-6 bg-emerald-500 text-white rounded-full p-1 flex items-center justify-center shadow-md">
+                      <div className="absolute right-0 bottom-2 bg-emerald-500 text-white rounded-full p-1 flex items-center justify-center shadow-md">
                         <CheckCircle size={18} />
                       </div>
-                      <p className="font-mono text-xs italic text-emerald-600 font-bold">
+                      {contrato.firmaClienteImg && (
+                        <img
+                          src={contrato.firmaClienteImg}
+                          alt={`Firma ${contrato.nombreFirmante}`}
+                          className="h-16 w-auto max-w-[220px] object-contain"
+                        />
+                      )}
+                      <p className="font-mono text-xs italic text-emerald-600 font-bold pr-8">
                         Aceptado Digitalmente por: {contrato.nombreFirmante}
                       </p>
                     </div>
@@ -335,14 +356,18 @@ export default function ContratoClientePage({ params }: { params: Promise<{ id: 
                 />
               </div>
 
+              <div className="md:col-span-2">
+                <SignaturePad onChange={setFirmaClienteImg} disabled={isSigning} />
+              </div>
+
               <div className="md:col-span-2 pt-2 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <p className="text-[10px] text-muted-foreground max-w-lg leading-relaxed">
-                  Al hacer clic en "Aceptar y Firmar", usted declara bajo gravedad de juramento que actúa en representación legal o autorizada del cliente y que consiente en suscribir este acuerdo utilizando firma electrónica simple en los términos del Decreto 2364 de 2012 de Colombia.
+                  Al hacer clic en "Aceptar y Firmar", usted declara bajo gravedad de juramento que actúa en representación legal o autorizada del cliente y que consiente en suscribir este acuerdo utilizando firma electrónica y trazo manuscrito en los términos del Decreto 2364 de 2012 de Colombia.
                 </p>
                 <button
                   type="submit"
-                  disabled={isSigning || !nombre.trim() || !cedula.trim()}
-                  className="w-full sm:w-auto bg-mie-secondary hover:bg-mie-secondary/90 disabled:bg-gray-700 text-white font-bold px-6 py-3 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 shadow-md shadow-mie-secondary/20"
+                  disabled={isSigning || !nombre.trim() || !cedula.trim() || !firmaClienteImg}
+                  className="w-full sm:w-auto bg-mie-secondary hover:bg-mie-secondary/90 disabled:bg-gray-700 disabled:opacity-60 text-white font-bold px-6 py-3.5 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 shadow-md shadow-mie-secondary/20"
                 >
                   {isSigning ? (
                     <>

@@ -243,6 +243,8 @@ export interface Contrato {
   id: string;
   cotizacionId: string;
   proyectoId: string | null;
+  tipo?: "CONTRATO_Y_NDA" | "CONTRATO" | "NDA";
+  entidadFirmante?: "VIBRAND" | "MAKE_IT_EASY";
   estado: "PENDIENTE" | "FIRMADO";
   trmAplicada: number;
   condicionesPago: string | null;
@@ -251,6 +253,7 @@ export interface Contrato {
   fechaFirma: string | null; // ISO string
   nombreFirmante: string | null;
   cedulaFirmante: string | null;
+  firmaClienteImg?: string | null;
   fechaCreacion: string;
   fechaActualizacion: string;
   cotizacion?: {
