@@ -1,6 +1,46 @@
 import { formatCurrency } from "@/lib/constants";
 
-interface ContractTemplateData {
+export type TipoDocumentoLegal = "CONTRATO_Y_NDA" | "CONTRATO" | "NDA";
+export type EntidadFirmante = "VIBRAND" | "MAKE_IT_EASY";
+
+export interface EntidadLegalConfig {
+  id: EntidadFirmante;
+  razonSocial: string;
+  marcaComercial: string;
+  nit: string;
+  representante: string;
+  cedula: string;
+  cargo: string;
+  firmaImg: string;
+  etiqueta: string;
+}
+
+export const ENTIDADES_LEGALES: Record<EntidadFirmante, EntidadLegalConfig> = {
+  VIBRAND: {
+    id: "VIBRAND",
+    razonSocial: "VIBRAND COL S.A.S.",
+    marcaComercial: "MAKE IT EASY · VIBRAND COL S.A.S.",
+    nit: "901.954.463",
+    representante: "Aleida López",
+    cedula: "37.695.799",
+    cargo: "Representante Legal",
+    firmaImg: "/signatures/firma-aleida-lopez.png",
+    etiqueta: "Make It Easy / Vibrand Col S.A.S. (Aleida López · C.C. 37.695.799)",
+  },
+  MAKE_IT_EASY: {
+    id: "MAKE_IT_EASY",
+    razonSocial: "MAKE IT EASY S.A.S.",
+    marcaComercial: "MAKE IT EASY S.A.S.",
+    nit: "901.452.731-2",
+    representante: "Daniel Rangel",
+    cedula: "",
+    cargo: "Representante Legal",
+    firmaImg: "/signatures/firma-daniel-rangel.png",
+    etiqueta: "Solo Make It Easy S.A.S. (Daniel Rangel)",
+  },
+};
+
+export interface ContractTemplateData {
   codigo: string;
   empresaNombre: string;
   contactoNombre: string;
@@ -12,17 +52,73 @@ interface ContractTemplateData {
   trmAplicada: number;
   condicionesPago?: string | null;
   fasesJson?: string | null;
+  tipo?: TipoDocumentoLegal;
+  entidadFirmante?: EntidadFirmante;
+}
+
+function getProviderPartyClause(entidad: EntidadLegalConfig): string {
+  const cedulaText = entidad.cedula ? `, identificada con C.C. **${entidad.cedula}**` : "";
+  if (entidad.id === "VIBRAND") {
+    return `**${entidad.razonSocial}**, sociedad comercial legalmente constituida e identificada con NIT **${entidad.nit}**, operando comercialmente bajo la marca **MAKE IT EASY**, representada legalmente por **${entidad.representante}**${cedulaText}`;
+  }
+  return `**${entidad.razonSocial}**, sociedad comercial legalmente constituida e identificada con NIT **${entidad.nit}**, representada legalmente por **${entidad.representante}**${cedulaText}`;
+}
+
+export function generateNdaSection(data: ContractTemplateData, asStandalone = false): string {
+  const entidad = ENTIDADES_LEGALES[data.entidadFirmante || "VIBRAND"];
+  const providerClause = getProviderPartyClause(entidad);
+  const title = asStandalone
+    ? "# ACUERDO DE CONFIDENCIALIDAD Y NO DIVULGACIÓN (NDA)"
+    : "# ANEXO 1: ACUERDO DE CONFIDENCIALIDAD Y NO DIVULGACIÓN (NDA)";
+
+  const intro = asStandalone
+    ? `Entre los suscritos a saber, por una parte ${providerClause}, en adelante denominada **EL PROVEEDOR**, y por la otra parte la empresa **${data.empresaNombre.toUpperCase()}**, representada por **${data.contactoNombre}**, en adelante denominada **EL CLIENTE**, han convenido celebrar el presente Acuerdo de Confidencialidad y No Divulgación vinculado a la propuesta **${data.codigo}** ("${data.tituloPropuesta}"), el cual se regirá por las siguientes cláusulas:`
+    : `Como parte integral del contrato vinculado a la propuesta **${data.codigo}** ("${data.tituloPropuesta}"), **${entidad.razonSocial}** (**EL PROVEEDOR**) y **${data.empresaNombre.toUpperCase()}** (**EL CLIENTE**) suscriben el presente Acuerdo de Confidencialidad y No Divulgación bajo las siguientes cláusulas:`;
+
+  return `
+${title}
+
+${intro}
+
+---
+
+### CLÁUSULA NDA-1: OBJETO Y ALCANCE DE LA INFORMACIÓN CONFIDENCIAL
+Se considera **Información Confidencial** toda información técnica, comercial, financiera, operativa, estratégica, código fuente, arquitecturas de software, automatizaciones, prompts, flujos de trabajo, credenciales de acceso, API keys, bases de datos y datos personales de clientes o usuarios que cualquiera de las partes revele o ponga a disposición de la otra de forma escrita, digital o verbal con ocasión de la evaluación o ejecución del proyecto.
+
+### CLÁUSULA NDA-2: OBLIGACIONES DE RESERVA Y SEGURIDAD
+1. **No divulgación:** Las partes se obligan a mantener en estricta reserva la Información Confidencial y a no divulgarla, cederla, comercializarla o compartirla con terceros sin autorización previa y por escrito de la parte reveladora.
+2. **Uso limitado:** La Información Confidencial solo podrá utilizarse para el análisis, desarrollo, implementación y soporte del proyecto objeto de la propuesta **${data.codigo}**.
+3. **Protección de accesos y datos:** Ambas partes aplicarán medidas razonables de seguridad digital para proteger credenciales, tokens y bases de datos, cumpliendo con la Ley 1581 de 2012 de Protección de Datos Personales de Colombia.
+
+### CLÁUSULA NDA-3: EXCEPCIONES
+No será considerada Información Confidencial aquella que: (a) sea o llegue a ser de dominio público sin incumplimiento de este acuerdo; (b) hubiera sido conocida legítimamente por la parte receptora antes de su entrega; o (c) deba ser revelada por orden judicial o autoridad competente, caso en el cual se notificará previamente a la otra parte en la medida en que la ley lo permita.
+
+### CLÁUSULA NDA-4: VIGENCIA, DEVOLUCIÓN Y LEY APLICABLE
+Las obligaciones de confidencialidad permanecerán vigentes durante toda la relación comercial y por un término adicional de **tres (3) años** contados a partir de la terminación del proyecto o de la última entrega de información. A solicitud escrita de cualquiera de las partes, la parte receptora devolverá o destruirá las copias y credenciales compartidas. Este acuerdo se rige por las leyes de la República de Colombia y se perfecciona mediante firma electrónica en pantalla conforme a la Ley 527 de 1999 y el Decreto 2364 de 2012.
+`.trim();
 }
 
 export function generateStandardContract(data: ContractTemplateData): string {
+  const tipo: TipoDocumentoLegal = data.tipo || "CONTRATO_Y_NDA";
+  const entidad = ENTIDADES_LEGALES[data.entidadFirmante || "VIBRAND"];
+
+  if (tipo === "NDA") {
+    return generateNdaSection(data, true);
+  }
+
   let phasesText = "";
   try {
     if (data.fasesJson) {
       const fases = JSON.parse(data.fasesJson);
       if (Array.isArray(fases) && fases.length > 0) {
-        phasesText = fases.map((f: any, idx: number) => {
-          return `${idx + 1}. **${f.nombre || f.titulo || 'Fase'}**\n   - Descripción: ${f.descripcion || 'Sin descripción'}\n   - Valor/Porcentaje: ${f.costo || f.precio || ''}`;
-        }).join("\n\n");
+        phasesText = fases
+          .map((f: Record<string, unknown>, idx: number) => {
+            const nombre = String(f.nombre || f.titulo || "Fase");
+            const descripcion = String(f.descripcion || "Sin descripción");
+            const costo = String(f.costo || f.precio || "");
+            return `${idx + 1}. **${nombre}**\n   - Descripción: ${descripcion}\n   - Valor/Porcentaje: ${costo}`;
+          })
+          .join("\n\n");
       }
     }
   } catch (e) {
@@ -33,17 +129,19 @@ export function generateStandardContract(data: ContractTemplateData): string {
     phasesText = "Detalles de fases según propuesta adjunta.";
   }
 
-  const trmText = data.moneda === "USD" && data.trmAplicada > 1 
-    ? `(TRM aplicada de conversión: ${formatCurrency(data.trmAplicada, "COP")} por USD)`
-    : "";
+  const trmText =
+    data.moneda === "USD" && data.trmAplicada > 1
+      ? `(TRM aplicada de conversión: ${formatCurrency(data.trmAplicada, "COP")} por USD)`
+      : "";
 
   const totalFormatted = formatCurrency(data.totalProyectoCore, data.moneda);
   const supportFormatted = formatCurrency(data.feeMensual, data.moneda);
+  const providerClause = getProviderPartyClause(entidad);
 
-  return `
+  const contratoBase = `
 # CONTRATO DE PRESTACIÓN DE SERVICIOS DE DESARROLLO TECNOLÓGICO
 
-Entre los suscritos a saber, por una parte **MAKE IT EASY S.A.S.**, sociedad comercial legalmente constituida, en adelante denominada **EL PROVEEDOR**, y por la otra parte la empresa **${data.empresaNombre.toUpperCase()}**, representada por **${data.contactoNombre}**, quien para efectos del presente contrato se denominará **EL CLIENTE**, se ha convenido celebrar el presente contrato de prestación de servicios tecnológicos, el cual se regirá por las siguientes cláusulas:
+Entre los suscritos a saber, por una parte ${providerClause}, en adelante denominada **EL PROVEEDOR**, y por la otra parte la empresa **${data.empresaNombre.toUpperCase()}**, representada por **${data.contactoNombre}**, quien para efectos del presente contrato se denominará **EL CLIENTE**, se ha convenido celebrar el presente contrato de prestación de servicios tecnológicos, el cual se regirá por las siguientes cláusulas:
 
 ---
 
@@ -85,6 +183,12 @@ La vigencia de este contrato iniciará a partir de la firma digital del mismo y 
 ---
 
 ### CLÁUSULA SEXTA: FIRMAS Y ACEPTACIÓN DIGITAL
-Las partes aceptan que el presente contrato se suscribe mediante el uso de firma electrónica simple en la plataforma interna del CRM de Make It Easy, vinculando la dirección IP, el nombre, identificación y fecha como constancia de aceptación del contenido del mismo para todos los efectos legales aplicables.
+Las partes aceptan que el presente contrato se suscribe mediante firma electrónica simple y trazo manuscrito en pantalla a través de la plataforma de Make It Easy, vinculando el trazo de firma, dirección IP, nombre, identificación y fecha como constancia de aceptación del contenido del mismo conforme a la Ley 527 de 1999 y el Decreto 2364 de 2012 de Colombia.
 `.trim();
+
+  if (tipo === "CONTRATO_Y_NDA") {
+    return `${contratoBase}\n\n---\n\n${generateNdaSection(data, false)}`;
+  }
+
+  return contratoBase;
 }

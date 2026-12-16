@@ -6,10 +6,18 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
   try {
     const { id } = await props.params;
     const body = await request.json();
-    const { nombreFirmante, cedulaFirmante } = body;
+    const { nombreFirmante, cedulaFirmante, firmaClienteImg } = body;
 
     if (!nombreFirmante || !cedulaFirmante) {
       return NextResponse.json({ error: "Nombre y Cédula/Identificación son requeridos para firmar" }, { status: 400 });
+    }
+
+    let safeSignatureImg: string | null = null;
+    if (typeof firmaClienteImg === "string" && firmaClienteImg.length > 0) {
+      if (!firmaClienteImg.startsWith("data:image/png;base64,") || firmaClienteImg.length > 500_000) {
+        return NextResponse.json({ error: "Formato o tamaño de firma inválido" }, { status: 400 });
+      }
+      safeSignatureImg = firmaClienteImg;
     }
 
     const contrato = await prisma.contrato.findUnique({
@@ -37,6 +45,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
         estado: "FIRMADO",
         nombreFirmante,
         cedulaFirmante,
+        firmaClienteImg: safeSignatureImg,
         ipFirma,
         fechaFirma,
       }
@@ -45,8 +54,8 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     // Audit log
     auditLog("SIGN_CONTRACT", id, `Client: ${nombreFirmante} (${cedulaFirmante}) IP: ${ipFirma}`);
 
-    // Sync signed contract -> Cotizacion (APROBADA_CLIENTE) & Lead (ACEPTADO)
-    if (updatedContrato.cotizacionId) {
+    // Sync signed contract -> Cotizacion (APROBADA_CLIENTE) & Lead (ACEPTADO) when it includes a service contract
+    if (updatedContrato.cotizacionId && updatedContrato.tipo !== "NDA") {
       const cot = await prisma.cotizacion.update({
         where: { id: updatedContrato.cotizacionId },
         data: { estado: "APROBADA_CLIENTE" },

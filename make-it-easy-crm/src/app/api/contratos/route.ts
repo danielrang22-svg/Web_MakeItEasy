@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { verifyAuthRole } from "@/lib/auth";
 import { auditLog } from "@/lib/audit";
-import { generateStandardContract } from "@/lib/utils/contratoTemplate";
+import { generateStandardContract, TipoDocumentoLegal, EntidadFirmante } from "@/lib/utils/contratoTemplate";
 
 // GET: List all contracts (requires authentication)
 export async function GET(request: NextRequest) {
@@ -46,7 +46,12 @@ export async function POST(request: NextRequest) {
     if (!auth) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 
     const body = await request.json();
-    const { cotizacionId, trmAplicada, condicionesPago } = body;
+    const { cotizacionId, trmAplicada, condicionesPago, tipo, entidadFirmante } = body;
+
+    const validTipos: TipoDocumentoLegal[] = ["CONTRATO_Y_NDA", "CONTRATO", "NDA"];
+    const validEntidades: EntidadFirmante[] = ["VIBRAND", "MAKE_IT_EASY"];
+    const docTipo: TipoDocumentoLegal = validTipos.includes(tipo) ? tipo : "CONTRATO_Y_NDA";
+    const docEntidad: EntidadFirmante = validEntidades.includes(entidadFirmante) ? entidadFirmante : "VIBRAND";
 
     if (!cotizacionId) {
       return NextResponse.json({ error: "Falta cotizacionId" }, { status: 400 });
@@ -81,6 +86,8 @@ export async function POST(request: NextRequest) {
       trmAplicada: trmNum,
       condicionesPago: condicionesPago,
       fasesJson: cotizacion.fasesJson,
+      tipo: docTipo,
+      entidadFirmante: docEntidad,
     });
 
     // Create the contract in DB
@@ -88,6 +95,8 @@ export async function POST(request: NextRequest) {
       data: {
         cotizacionId: cotizacion.id,
         proyectoId: proyecto?.id || null,
+        tipo: docTipo,
+        entidadFirmante: docEntidad,
         estado: "PENDIENTE",
         trmAplicada: trmNum,
         condicionesPago: condicionesPago || "",

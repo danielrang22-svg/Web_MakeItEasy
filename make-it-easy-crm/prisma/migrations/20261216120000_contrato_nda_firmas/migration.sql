@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "contratos" ADD COLUMN "tipo" TEXT NOT NULL DEFAULT 'CONTRATO_Y_NDA';
+ALTER TABLE "contratos" ADD COLUMN "entidadFirmante" TEXT NOT NULL DEFAULT 'VIBRAND';
+ALTER TABLE "contratos" ADD COLUMN "firmaClienteImg" TEXT;

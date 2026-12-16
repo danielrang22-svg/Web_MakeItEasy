@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Contrato } from "@/lib/types";
 import { formatCurrency } from "@/lib/constants";
-import { FileText, Clipboard, ExternalLink, ShieldCheck, Clock, Check, Loader2, AlertCircle } from "lucide-react";
+import { FileText, Clipboard, ExternalLink, ShieldCheck, Clock, Check, Loader2, AlertCircle, MessageCircle } from "lucide-react";
 
 interface DocumentosPanelProps {
   proyectoId: string;
@@ -97,7 +97,16 @@ export default function DocumentosPanel({ proyectoId, cotizacionId }: Documentos
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-bold text-sm text-foreground flex items-center gap-1.5">
                     <FileText size={15} className="text-mie-secondary" />
-                    Contrato de Servicios - {c.cotizacion?.codigo || "Cotización"}
+                    {c.tipo === "NDA"
+                      ? "Acuerdo de Confidencialidad (NDA)"
+                      : c.tipo === "CONTRATO"
+                        ? "Contrato de Servicios"
+                        : "Contrato + NDA"}{" "}
+                    - {c.cotizacion?.codigo || "Cotización"}
+                  </span>
+
+                  <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-muted text-muted-foreground">
+                    {c.entidadFirmante === "MAKE_IT_EASY" ? "Make It Easy · Daniel R." : "Vibrand · Aleida López"}
                   </span>
                   
                   <span
@@ -142,7 +151,7 @@ export default function DocumentosPanel({ proyectoId, cotizacionId }: Documentos
                 )}
               </div>
 
-              <div className="flex items-center gap-2 w-full md:w-auto justify-end">
+              <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
                 <button
                   onClick={() => copyToClipboard(publicLink, c.id)}
                   className="px-3 py-2 bg-muted hover:bg-muted/80 rounded-xl text-xs font-bold flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-all"
@@ -154,17 +163,25 @@ export default function DocumentosPanel({ proyectoId, cotizacionId }: Documentos
                     </>
                   ) : (
                     <>
-                      <Clipboard size={13} /> Copiar Link Firma
+                      <Clipboard size={13} /> Copiar Link
                     </>
                   )}
                 </button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(`Hola, te comparto el enlace para revisar y firmar el documento desde tu celular: ${publicLink}`)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3 py-2 bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-500 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all"
+                >
+                  <MessageCircle size={13} /> WhatsApp
+                </a>
                 <a
                   href={`/contrato/${c.id}`}
                   target="_blank"
                   rel="noreferrer"
                   className="px-3 py-2 bg-mie-secondary/10 hover:bg-mie-secondary/20 text-mie-secondary rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all"
                 >
-                  <ExternalLink size={13} /> {isFirmado ? "Ver Contrato" : "Previsualizar"}
+                  <ExternalLink size={13} /> {isFirmado ? "Ver" : "Previsualizar"}
                 </a>
               </div>
             </div>
