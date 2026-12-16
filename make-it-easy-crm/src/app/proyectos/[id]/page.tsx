@@ -450,6 +450,26 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                 Configurar carpeta local...
                             </button>
                         )}
+                        {proyecto.driveFolderUrl ? (
+                            <a
+                                href={proyecto.driveFolderUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-[11px] font-semibold text-sky-500 hover:underline flex items-center gap-1 truncate"
+                            >
+                                <FolderOpen size={12} className="shrink-0" />
+                                <span className="truncate">Google Drive del Proyecto</span>
+                                <ExternalLink size={10} className="shrink-0" />
+                            </a>
+                        ) : (
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab("documentos")}
+                                className="text-[11px] text-muted-foreground hover:text-mie-primary underline text-left block"
+                            >
+                                Crear / vincular Google Drive...
+                            </button>
+                        )}
                     </div>
                     <div className="mt-2 border-t border-border/50 pt-2">
                         <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider mb-1">Herramientas</p>
@@ -728,7 +748,14 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                     )}
 
                     {activeTab === "documentos" && (
-                        <DocumentosPanel proyectoId={proyecto.id} cotizacionId={proyecto.cotizacionId} />
+                        <DocumentosPanel
+                            proyectoId={proyecto.id}
+                            cotizacionId={proyecto.cotizacionId}
+                            driveFolderUrl={proyecto.driveFolderUrl || null}
+                            onDriveUpdated={(folderId, folderUrl) =>
+                                setProyecto({ ...proyecto, driveFolderId: folderId, driveFolderUrl: folderUrl })
+                            }
+                        />
                     )}
 
                 </div>

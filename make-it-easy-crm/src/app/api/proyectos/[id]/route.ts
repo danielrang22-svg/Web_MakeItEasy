@@ -13,7 +13,7 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
     const body = await request.json();
     
     // Sanitize body to only allow safe fields
-    const { estado, notas, fechaEntregaEstimada, herramientasUsadas, githubRepo, localPath, desarrolladorEmail, desarrolladorNombre } = body;
+    const { estado, notas, fechaEntregaEstimada, herramientasUsadas, githubRepo, localPath, driveFolderId, driveFolderUrl, desarrolladorEmail, desarrolladorNombre } = body;
     const dataToUpdate: any = {};
     if (estado !== undefined) dataToUpdate.estado = estado;
     if (notas !== undefined) dataToUpdate.notas = notas;
@@ -21,6 +21,8 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
     if (herramientasUsadas !== undefined) dataToUpdate.herramientasUsadas = herramientasUsadas;
     if (githubRepo !== undefined) dataToUpdate.githubRepo = githubRepo;
     if (localPath !== undefined) dataToUpdate.localPath = localPath || null;
+    if (driveFolderId !== undefined) dataToUpdate.driveFolderId = driveFolderId || null;
+    if (driveFolderUrl !== undefined) dataToUpdate.driveFolderUrl = driveFolderUrl || null;
     if (desarrolladorEmail !== undefined) dataToUpdate.desarrolladorEmail = desarrolladorEmail || null;
     if (desarrolladorNombre !== undefined) dataToUpdate.desarrolladorNombre = desarrolladorNombre || null;
 

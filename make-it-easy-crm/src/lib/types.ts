@@ -184,6 +184,8 @@ export interface Proyecto {
   herramientasUsadas: string | null;
   githubRepo?: string | null;
   localPath?: string | null;
+  driveFolderId?: string | null;
+  driveFolderUrl?: string | null;
   desarrolladorEmail?: string | null;
   desarrolladorNombre?: string | null;
   portalToken?: string | null;

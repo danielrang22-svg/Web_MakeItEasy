@@ -1,17 +1,28 @@
 import { useEffect, useState } from "react";
 import { Contrato } from "@/lib/types";
 import { formatCurrency } from "@/lib/constants";
-import { FileText, Clipboard, ExternalLink, ShieldCheck, Clock, Check, Loader2, AlertCircle, MessageCircle } from "lucide-react";
+import { PROJECT_DRIVE_SUBFOLDERS } from "@/lib/drive/googleDrive";
+import { FileText, Clipboard, ExternalLink, ShieldCheck, Clock, Check, Loader2, AlertCircle, MessageCircle, FolderOpen, Plus } from "lucide-react";
 
 interface DocumentosPanelProps {
   proyectoId: string;
   cotizacionId: string | null;
+  driveFolderUrl?: string | null;
+  onDriveUpdated?: (folderId: string, folderUrl: string) => void;
 }
 
-export default function DocumentosPanel({ proyectoId, cotizacionId }: DocumentosPanelProps) {
+export default function DocumentosPanel({
+  proyectoId,
+  cotizacionId,
+  driveFolderUrl,
+  onDriveUpdated,
+}: DocumentosPanelProps) {
   const [contratos, setContratos] = useState<Contrato[]>([]);
   const [loading, setLoading] = useState(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [driveLoading, setDriveLoading] = useState(false);
+  const [driveLinkInput, setDriveLinkInput] = useState("");
+  const [driveMsg, setDriveMsg] = useState<{ text: string; isError?: boolean } | null>(null);
 
   const fetchContratos = async () => {
     if (!cotizacionId) {
@@ -42,6 +53,117 @@ export default function DocumentosPanel({ proyectoId, cotizacionId }: Documentos
     setTimeout(() => setCopiedId(null), 2000);
   };
 
+  const handleCreateDrive = async () => {
+    setDriveLoading(true);
+    setDriveMsg(null);
+    try {
+      const res = await fetch(`/api/proyectos/${proyectoId}/drive`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "create" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setDriveMsg({ text: data.error || "No se pudo crear la carpeta en Drive", isError: true });
+        return;
+      }
+      setDriveMsg({ text: "Carpeta de Drive y subcarpetas creadas correctamente." });
+      onDriveUpdated?.(data.folderId, data.folderUrl);
+    } catch {
+      setDriveMsg({ text: "Error de red al conectar con Drive", isError: true });
+    } finally {
+      setDriveLoading(false);
+    }
+  };
+
+  const handleLinkDrive = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!driveLinkInput.trim()) return;
+    setDriveLoading(true);
+    setDriveMsg(null);
+    try {
+      const res = await fetch(`/api/proyectos/${proyectoId}/drive`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "link", driveUrl: driveLinkInput.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setDriveMsg({ text: data.error || "Enlace de Drive inválido", isError: true });
+        return;
+      }
+      setDriveLinkInput("");
+      setDriveMsg({ text: "Carpeta de Drive vinculada correctamente." });
+      onDriveUpdated?.(data.folderId, data.folderUrl);
+    } catch {
+      setDriveMsg({ text: "Error de red al vincular Drive", isError: true });
+    } finally {
+      setDriveLoading(false);
+    }
+  };
+
+  const driveSection = (
+    <div className="mb-6 p-5 bg-muted/30 border border-border rounded-2xl space-y-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-bold flex items-center gap-2 text-foreground">
+            <FolderOpen size={17} className="text-sky-500" />
+            Carpeta en Google Drive del Proyecto
+          </h3>
+          <p className="text-[11px] text-muted-foreground mt-0.5">
+            Estructura estándar: {PROJECT_DRIVE_SUBFOLDERS.join(" · ")}
+          </p>
+        </div>
+        {driveFolderUrl ? (
+          <a
+            href={driveFolderUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 transition-all"
+          >
+            <ExternalLink size={13} /> Abrir Google Drive
+          </a>
+        ) : (
+          <button
+            type="button"
+            onClick={handleCreateDrive}
+            disabled={driveLoading}
+            className="px-4 py-2 bg-mie-primary hover:bg-mie-primary/90 disabled:opacity-60 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 transition-all"
+          >
+            {driveLoading ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />}
+            Crear carpeta en Drive
+          </button>
+        )}
+      </div>
+
+      {!driveFolderUrl && (
+        <form onSubmit={handleLinkDrive} className="flex flex-col sm:flex-row gap-2 pt-1">
+          <input
+            type="text"
+            value={driveLinkInput}
+            onChange={(e) => setDriveLinkInput(e.target.value)}
+            placeholder="O pega el link de una carpeta ya creada en Drive..."
+            className="flex-1 px-3 py-2 bg-background border border-border rounded-xl text-xs outline-none text-foreground"
+            disabled={driveLoading}
+          />
+          <button
+            type="submit"
+            disabled={driveLoading || !driveLinkInput.trim()}
+            className="px-3 py-2 bg-muted hover:bg-muted/80 disabled:opacity-50 text-foreground rounded-xl text-xs font-bold transition-all"
+          >
+            Vincular Link
+          </button>
+        </form>
+      )}
+
+      {driveMsg && (
+        <p className={`text-[11px] font-semibold ${driveMsg.isError ? "text-rose-500" : "text-emerald-500"}`}>
+          {driveMsg.text}
+        </p>
+      )}
+    </div>
+  );
+
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
@@ -53,16 +175,20 @@ export default function DocumentosPanel({ proyectoId, cotizacionId }: Documentos
 
   if (!cotizacionId) {
     return (
-      <div className="p-6 text-center text-muted-foreground bg-muted/20 border border-dashed border-border rounded-2xl">
-        <AlertCircle className="mx-auto mb-2 opacity-30" size={32} />
-        <p className="text-xs font-semibold">Este proyecto no está vinculado a una cotización comercial.</p>
-        <p className="text-[10px] mt-1">No se pueden generar contratos sin una propuesta de referencia.</p>
+      <div className="bg-card ring-1 ring-border rounded-3xl p-6 shadow-sm">
+        {driveSection}
+        <div className="p-6 text-center text-muted-foreground bg-muted/20 border border-dashed border-border rounded-2xl">
+          <AlertCircle className="mx-auto mb-2 opacity-30" size={32} />
+          <p className="text-xs font-semibold">Este proyecto no está vinculado a una cotización comercial.</p>
+          <p className="text-[10px] mt-1">No se pueden generar contratos sin una propuesta de referencia.</p>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="bg-card ring-1 ring-border rounded-3xl p-6 shadow-sm min-h-[500px]">
+      {driveSection}
       <div className="flex items-center justify-between mb-6">
         <div>
           <h2 className="text-lg font-bold flex items-center gap-2">

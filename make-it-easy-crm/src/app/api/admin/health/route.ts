@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { verifyAuthRole } from "@/lib/auth";
+import { getDriveParentFolderId, isGoogleDriveConfigured } from "@/lib/drive/googleDrive";
 
 /**
  * GET /api/admin/health
@@ -27,5 +28,7 @@ export async function GET(request: NextRequest) {
     googlePlacesKey: Boolean(process.env.GOOGLE_PLACES_API_KEY),
     notifyWebhook: Boolean(process.env.NOTIFY_WEBHOOK_URL),
     localProjectsDir: Boolean(process.env.LOCAL_PROJECTS_DIR),
+    googleDriveConfigured: isGoogleDriveConfigured(),
+    googleDriveParentFolderId: getDriveParentFolderId(),
   });
 }

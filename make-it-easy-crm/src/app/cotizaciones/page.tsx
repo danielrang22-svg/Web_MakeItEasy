@@ -77,6 +77,8 @@ export default function CotizacionesPage() {
     const [githubReposList, setGithubReposList] = useState<Array<{ full_name: string; private: boolean }>>([]);
     const [localFolderMode, setLocalFolderMode] = useState<"skip" | "existing" | "create">("skip");
     const [existingLocalPath, setExistingLocalPath] = useState("");
+    const [driveMode, setDriveMode] = useState<"create" | "link">("create");
+    const [existingDriveUrl, setExistingDriveUrl] = useState("");
     const [equipo, setEquipo] = useState<Array<{ id: string; nombre: string; email: string; rol: string; cargo?: string }>>([]);
     const [selectedDevEmail, setSelectedDevEmail] = useState("");
     const [isInitializing, setIsInitializing] = useState(false);
@@ -245,6 +247,8 @@ export default function CotizacionesPage() {
         setExistingGithubRepo("");
         setLocalFolderMode("skip");
         setExistingLocalPath("");
+        setDriveMode("create");
+        setExistingDriveUrl("");
         setSelectedDevEmail("");
         fetch("/api/github/repos")
             .then((r) => (r.ok ? r.json() : []))
@@ -374,6 +378,27 @@ export default function CotizacionesPage() {
                 if (localFolderMode === "create") {
                     await fetch(`/api/proyectos/${proyecto.id}/local-init`, { method: "POST" }).catch(() => {});
                 }
+            }
+
+            try {
+                const driveRes = await fetch(`/api/proyectos/${proyecto.id}/drive`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(
+                        driveMode === "link"
+                            ? { mode: "link", driveUrl: existingDriveUrl.trim() }
+                            : { mode: "create" }
+                    ),
+                });
+                if (!driveRes.ok) {
+                    const errData = await driveRes.json().catch(() => ({}));
+                    setToast({
+                        message: errData.error || "Proyecto creado, pero no se pudo crear la carpeta en Google Drive.",
+                        type: "info",
+                    });
+                }
+            } catch {
+                // Non-blocking: project was already created
             }
 
             setToast({ message: successMessage, type: "success" });
@@ -901,6 +926,43 @@ export default function CotizacionesPage() {
                                 <p className="text-[11px] text-muted-foreground">
                                     Al iniciar podrás clonar directamente (si corres en local) o descargar el archivo <strong>.bat</strong> desde la pestaña GitHub del proyecto.
                                 </p>
+                            )}
+                        </div>
+
+                        <div className="bg-muted p-4 rounded-xl border border-border space-y-3">
+                            <div>
+                                <p className="font-bold text-sm">Carpeta en Google Drive del Proyecto (Obligatoria)</p>
+                                <p className="text-xs text-muted-foreground mt-0.5">
+                                    Se creará siempre en Drive (aunque ya exista carpeta local o GitHub) con: Brief, Contrato, Cotizacion, Imagenes de Referencia, Brand y Assets, Entregables y Manuales, Facturacion y Pagos, QA y Reportes.
+                                </p>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2 text-xs">
+                                <button
+                                    type="button"
+                                    onClick={() => setDriveMode("create")}
+                                    disabled={isInitializing}
+                                    className={`py-2 px-2 rounded-lg font-bold border transition-all ${driveMode === "create" ? "bg-card border-mie-primary text-mie-primary" : "border-border text-muted-foreground"}`}
+                                >
+                                    Crear en Drive (Automático)
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setDriveMode("link")}
+                                    disabled={isInitializing}
+                                    className={`py-2 px-2 rounded-lg font-bold border transition-all ${driveMode === "link" ? "bg-card border-mie-primary text-mie-primary" : "border-border text-muted-foreground"}`}
+                                >
+                                    Ya existe en Drive
+                                </button>
+                            </div>
+                            {driveMode === "link" && (
+                                <input
+                                    type="text"
+                                    required
+                                    value={existingDriveUrl}
+                                    onChange={(e) => setExistingDriveUrl(e.target.value)}
+                                    placeholder="Ej: https://drive.google.com/drive/folders/..."
+                                    className="w-full px-3 py-2 bg-background rounded-lg border border-border outline-none text-xs text-foreground"
+                                />
                             )}
                         </div>
 
