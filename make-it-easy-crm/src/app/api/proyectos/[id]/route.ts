@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { verifyAuthRole } from '@/lib/auth';
 import { auditLog } from '@/lib/audit';
 import { recordProjectEvent } from '@/lib/notify';
+import { setProyectoProductionUrl } from '@/lib/proyectoHealth';
 
 export async function PUT(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   try {
@@ -23,11 +24,14 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
     if (localPath !== undefined) dataToUpdate.localPath = localPath || null;
     if (driveFolderId !== undefined) dataToUpdate.driveFolderId = driveFolderId || null;
     if (driveFolderUrl !== undefined) dataToUpdate.driveFolderUrl = driveFolderUrl || null;
-    if (productionUrl !== undefined) dataToUpdate.productionUrl = productionUrl || null;
     if (desarrolladorEmail !== undefined) dataToUpdate.desarrolladorEmail = desarrolladorEmail || null;
     if (desarrolladorNombre !== undefined) dataToUpdate.desarrolladorNombre = desarrolladorNombre || null;
 
     const updated = await prisma.proyecto.update({ where: { id }, data: dataToUpdate });
+
+    if (productionUrl !== undefined) {
+      await setProyectoProductionUrl(id, productionUrl || null);
+    }
 
     if (desarrolladorEmail !== undefined) {
       await recordProjectEvent({

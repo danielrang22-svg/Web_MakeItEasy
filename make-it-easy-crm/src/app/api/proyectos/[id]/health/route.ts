@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { verifyAuthRole } from "@/lib/auth";
+import { getProyectoProductionUrl } from "@/lib/proyectoHealth";
 
 function isSafePublicHttpUrl(raw: string): URL | null {
   try {
@@ -34,18 +35,19 @@ export async function GET(
   const { id } = await props.params;
   const proyecto = await prisma.proyecto.findUnique({
     where: { id },
-    select: { productionUrl: true },
+    select: { id: true },
   });
 
   if (!proyecto) {
     return NextResponse.json({ error: "Proyecto no encontrado" }, { status: 404 });
   }
 
-  if (!proyecto.productionUrl) {
+  const productionUrl = await getProyectoProductionUrl(id);
+  if (!productionUrl) {
     return NextResponse.json({ configured: false, ok: false });
   }
 
-  const targetUrl = isSafePublicHttpUrl(proyecto.productionUrl);
+  const targetUrl = isSafePublicHttpUrl(productionUrl);
   if (!targetUrl) {
     return NextResponse.json(
       { configured: true, ok: false, error: "URL pública inválida (usa https://...)" },
