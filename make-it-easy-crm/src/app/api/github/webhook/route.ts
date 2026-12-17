@@ -146,11 +146,38 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Event: Push (Check for PLAN_DE_TRABAJO.md updates)
+    // Event: Push (Notify team + check for PLAN_DE_TRABAJO.md updates)
     if (payload.commits && payload.repository) {
       const repoFullName = payload.repository.full_name;
       const ref = payload.ref;
       const defaultBranch = payload.repository.default_branch;
+      const project = await prisma.proyecto.findFirst({
+        where: { githubRepo: repoFullName }
+      });
+
+      if (project && payload.commits.length > 0) {
+        const pusherName = payload.pusher?.name || payload.sender?.login || "Desarrollador";
+        const pusherEmail = payload.pusher?.email || `${pusherName}@github.com`;
+        const branchLabel = (ref || "").replace("refs/heads/", "") || defaultBranch || "main";
+        const commitSummary = payload.commits
+          .slice(0, 3)
+          .map((c: any) => (c.message || "").split("\n")[0])
+          .filter(Boolean)
+          .join(" | ");
+        await recordProjectEvent({
+          proyectoId: project.id,
+          autorNombre: pusherName,
+          autorEmail: pusherEmail,
+          entrada: `Push en GitHub (${branchLabel}): ${commitSummary || `${payload.commits.length} commit(s)`}`,
+          webhookEvent: "github.push",
+          webhookData: {
+            repo: repoFullName,
+            branch: branchLabel,
+            commits: payload.commits.length,
+            desarrolladores: project.desarrolladorEmail,
+          },
+        });
+      }
       
       if (ref === `refs/heads/${defaultBranch}` || ref === "refs/heads/main" || ref === "refs/heads/master") {
         const hasPlanUpdate = payload.commits.some((c: any) => 
@@ -158,12 +185,7 @@ export async function POST(request: NextRequest) {
           c.modified?.some((f: string) => f.includes("PLAN_DE_TRABAJO.md"))
         );
         
-        if (hasPlanUpdate) {
-          const project = await prisma.proyecto.findFirst({
-            where: { githubRepo: repoFullName }
-          });
-          
-          if (project && project.githubRepo) {
+        if (hasPlanUpdate && project && project.githubRepo) {
             console.log(`[GitHub Webhook] Push detectado con actualización de plan de trabajo en ${repoFullName}. Sincronizando...`);
             const { fetchPlanFromGithub, parsePlanMarkdown, syncPlanToDb } = await import("@/lib/github/syncService");
             
@@ -184,7 +206,6 @@ export async function POST(request: NextRequest) {
             } catch (err) {
               console.error(`[GitHub Webhook] Error sincronizando plan para ${project.id}:`, err);
             }
-          }
         }
       }
     }
