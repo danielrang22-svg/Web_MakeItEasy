@@ -6,6 +6,7 @@ export const PROJECT_DRIVE_SUBFOLDERS = [
   "Brief",
   "Contrato",
   "Cotizacion",
+  "Disenos",
   "Imagenes de Referencia",
   "Brand y Assets",
   "Entregables y Manuales",
