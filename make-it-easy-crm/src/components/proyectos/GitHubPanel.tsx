@@ -43,6 +43,15 @@ export default function GitHubPanel({
   const [data, setData] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+  const [webhookStatus, setWebhookStatus] = useState<{
+    active: boolean;
+    webhookUrl?: string;
+    canManage?: boolean;
+    recentEvents?: Array<{ id: string; autorNombre: string; entrada: string; createdAt: string }>;
+  } | null>(null);
+  const [activatingWebhook, setActivatingWebhook] = useState(false);
+  const [webhookMsg, setWebhookMsg] = useState<string | null>(null);
 
   // Local folder state
   const [localInfo, setLocalInfo] = useState<{
@@ -68,26 +77,74 @@ export default function GitHubPanel({
 
   const effectiveLocalPath = localPath || localInfo?.localPath || null;
 
-  const fetchData = async () => {
+  const fetchWebhookStatus = async () => {
+    if (!proyectoId) return;
+    try {
+      const res = await fetch(`/api/proyectos/${proyectoId}/github-webhook`, { cache: "no-store" });
+      if (res.ok) {
+        const json = await res.json();
+        setWebhookStatus(json);
+      }
+    } catch {
+      // ignore transient errors
+    }
+  };
+
+  const fetchData = async (silent = false) => {
     if (!githubRepo) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/github?repo=${githubRepo}&type=${activeTab}`);
+      const res = await fetch(`/api/github?repo=${githubRepo}&type=${activeTab}`, { cache: "no-store" });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Error fetching GitHub");
       setData(json);
+      setLastUpdated(new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Error cargando GitHub");
+      if (!silent) setError(e instanceof Error ? e.message : "Error cargando GitHub");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     void fetchData();
+    void fetchWebhookStatus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [githubRepo, activeTab]);
+  }, [githubRepo, activeTab, proyectoId]);
+
+  useEffect(() => {
+    if (!githubRepo) return;
+    const tick = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      void fetchData(true);
+      void fetchWebhookStatus();
+    };
+    const interval = setInterval(tick, 15000);
+    window.addEventListener("focus", tick);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", tick);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [githubRepo, activeTab, proyectoId]);
+
+  const handleActivateWebhook = async () => {
+    if (!proyectoId) return;
+    setActivatingWebhook(true);
+    setWebhookMsg(null);
+    try {
+      const res = await fetch(`/api/proyectos/${proyectoId}/github-webhook`, { method: "POST" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "No se pudo activar el webhook");
+      setWebhookMsg(json.alreadyExists ? "Webhook ya estaba activo." : "Webhook activado correctamente.");
+      await fetchWebhookStatus();
+    } catch (e: unknown) {
+      setWebhookMsg(e instanceof Error ? e.message : "Error activando webhook");
+    } finally {
+      setActivatingWebhook(false);
+    }
+  };
 
   useEffect(() => {
     if (!proyectoId) return;
@@ -459,14 +516,63 @@ export default function GitHubPanel({
             <ExternalLink size={12} className="shrink-0" />
           </a>
         </div>
-        <button
-          onClick={fetchData}
-          className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground transition-colors"
-          title="Refrescar"
-        >
-          <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 text-[10px] font-bold">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            En vivo{lastUpdated ? ` • ${lastUpdated}` : ""}
+          </span>
+          <button
+            onClick={() => {
+              void fetchData();
+              void fetchWebhookStatus();
+            }}
+            className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground transition-colors"
+            title="Refrescar ahora"
+          >
+            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+          </button>
+        </div>
       </div>
+
+      {webhookStatus && (
+        <div className="px-4 py-2.5 border-b border-border bg-muted/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                webhookStatus.active ? "bg-emerald-500" : "bg-amber-500"
+              }`}
+            />
+            <span className="font-semibold text-foreground">
+              {webhookStatus.active
+                ? "Webhook GitHub → CRM activo (push, PRs y PLAN_DE_TRABAJO.md)"
+                : "Webhook GitHub → CRM pendiente de activar"}
+            </span>
+          </div>
+          {!webhookStatus.active && (
+            <button
+              type="button"
+              disabled={activatingWebhook}
+              onClick={() => void handleActivateWebhook()}
+              className="px-3 py-1 rounded-lg bg-mie-primary text-white text-[11px] font-bold hover:bg-mie-primary/90 disabled:opacity-50"
+            >
+              {activatingWebhook ? "Activando..." : "Activar Webhook"}
+            </button>
+          )}
+          {webhookMsg && <span className="text-[11px] text-muted-foreground w-full">{webhookMsg}</span>}
+          {webhookStatus.recentEvents && webhookStatus.recentEvents.length > 0 && (
+            <div className="w-full pt-1.5 mt-1 border-t border-border/50 space-y-1">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                Última actividad recibida
+              </p>
+              {webhookStatus.recentEvents.slice(0, 3).map((ev) => (
+                <div key={ev.id} className="text-[11px] text-muted-foreground truncate">
+                  <span className="font-semibold text-foreground">{ev.autorNombre}:</span> {ev.entrada}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {renderLocalSection()}
 

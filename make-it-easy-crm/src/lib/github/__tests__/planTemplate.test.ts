@@ -63,8 +63,19 @@ test("parsePlanMarkdown y updateExistingPlanMarkdown preservan formato Vibe Forg
 
   const updated = updateExistingPlanMarkdown(sample, [
     { titulo: "Buscador de cortes", estado: "COMPLETADO", etiquetas: JSON.stringify(["Plan: 1.1"]) },
+    {
+      titulo: "Carrito WhatsApp",
+      estado: "PENDIENTE",
+      etiquetas: null,
+      descripcion: "Enviar pedido al WhatsApp",
+      tipo: "development",
+      prioridad: 3,
+      estimado: 5,
+      milestoneNombre: "FASE 1: Página web",
+    },
   ]);
   assert.ok(updated.includes("✅ Completada"));
+  assert.ok(updated.includes("| 2 | 1.2 | Carrito WhatsApp | Enviar pedido al WhatsApp | development | 5 | Alta | - | ⬜ Pendiente |"));
   assert.ok(updated.includes("## Bitácora de cambios"));
   assert.ok(updated.includes("Normalización V1.25"));
 });

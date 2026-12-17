@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Tipo inválido" }, { status: 400 });
     }
 
-    const response = await fetch(url, { headers });
+    const response = await fetch(url, { headers, cache: "no-store" });
     if (!response.ok) {
       const err = await response.text();
       throw new Error(`GitHub API error: ${response.status} ${err}`);

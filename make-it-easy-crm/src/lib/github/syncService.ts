@@ -368,48 +368,123 @@ function extractPlanCode(etiquetas: string | null): string | null {
   return null;
 }
 
+export interface PlanTaskSyncInput {
+  titulo: string;
+  estado: string;
+  etiquetas: string | null;
+  descripcion?: string | null;
+  tipo?: string | null;
+  prioridad?: number;
+  estimado?: number | null;
+  milestoneNombre?: string | null;
+}
+
 /**
  * Updates task statuses in an existing Vibe Forge _BLUEPRINT/PLAN_DE_TRABAJO.md
- * while preserving custom headers, IDs (0.1, 1.1...), and ## Bitácora de cambios.
+ * and appends new CRM tasks to their corresponding FASE table while preserving
+ * custom headers, IDs (0.1, 1.1...), and ## Bitácora de cambios.
  */
 export function updateExistingPlanMarkdown(
   markdown: string,
-  tasks: Array<{ titulo: string; estado: string; etiquetas: string | null }>
+  tasks: PlanTaskSyncInput[]
 ): string {
-  const byCode = new Map<string, string>();
-  const byTitle = new Map<string, string>();
+  const byCode = new Map<string, PlanTaskSyncInput>();
+  const byTitle = new Map<string, PlanTaskSyncInput>();
   for (const t of tasks) {
     const code = extractPlanCode(t.etiquetas);
-    if (code) byCode.set(code, t.estado);
-    byTitle.set(t.titulo.trim().toLowerCase(), t.estado);
+    if (code) byCode.set(code, t);
+    byTitle.set(t.titulo.trim().toLowerCase(), t);
   }
 
+  const matchedTasks = new Set<PlanTaskSyncInput>();
+  const lines = markdown.split("\n");
   let inPhaseSection = false;
-  const updatedLines = markdown.split("\n").map((line) => {
+  let currentPhaseIdx = -1;
+  const phaseSections: Array<{
+    title: string;
+    phaseNum: string;
+    lastTableLineIdx: number;
+    rowCount: number;
+  }> = [];
+
+  const updatedLines = lines.map((line, lineIdx) => {
     const trimmed = line.trim();
-    if (/^##\s+FASE\b/i.test(trimmed)) {
+    const faseMatch = trimmed.match(/^##\s+FASE\s*([^:]*):?\s*(.*)$/i);
+    if (faseMatch) {
       inPhaseSection = true;
+      currentPhaseIdx = phaseSections.length;
+      phaseSections.push({
+        title: trimmed.replace(/^##\s+/, "").trim(),
+        phaseNum: (faseMatch[1] || String(currentPhaseIdx)).trim() || String(currentPhaseIdx),
+        lastTableLineIdx: -1,
+        rowCount: 0,
+      });
       return line;
     }
     if (/^##\s+/i.test(trimmed)) {
       inPhaseSection = false;
+      currentPhaseIdx = -1;
       return line;
     }
-    if (inPhaseSection && trimmed.startsWith("|") && trimmed.endsWith("|")) {
+    if (inPhaseSection && currentPhaseIdx >= 0 && trimmed.startsWith("|") && trimmed.endsWith("|")) {
+      phaseSections[currentPhaseIdx].lastTableLineIdx = lineIdx;
       const cols = line.split("|");
       if (cols.length >= 10) {
         const code = cols[2].trim();
         const title = cols[3].trim();
         if (!code || code === "ID Tarea" || code.startsWith("---")) return line;
-        const nextEstado = byCode.get(code) ?? byTitle.get(title.toLowerCase());
-        if (nextEstado) {
-          cols[9] = ` ${statusToEmoji(nextEstado)} `;
+        phaseSections[currentPhaseIdx].rowCount++;
+        const matched = byCode.get(code) ?? byTitle.get(title.toLowerCase());
+        if (matched) {
+          matchedTasks.add(matched);
+          cols[9] = ` ${statusToEmoji(matched.estado)} `;
           return cols.join("|");
         }
       }
     }
     return line;
   });
+
+  const unmatchedTasks = tasks.filter((t) => !matchedTasks.has(t));
+  if (unmatchedTasks.length === 0 || phaseSections.length === 0) {
+    return updatedLines.join("\n");
+  }
+
+  // Group insertions by target phase section index
+  const insertionsByIdx = new Map<number, string[]>();
+  for (const t of unmatchedTasks) {
+    let targetIdx = phaseSections.length - 1;
+    if (t.milestoneNombre) {
+      const mNorm = t.milestoneNombre.trim().toLowerCase();
+      const foundIdx = phaseSections.findIndex(
+        (p) =>
+          p.title.toLowerCase() === mNorm ||
+          p.title.toLowerCase().includes(mNorm) ||
+          mNorm.includes(p.title.toLowerCase())
+      );
+      if (foundIdx >= 0) targetIdx = foundIdx;
+    }
+    const sec = phaseSections[targetIdx];
+    if (sec.lastTableLineIdx < 0) continue;
+
+    sec.rowCount++;
+    const rowCode = `${sec.phaseNum}.${sec.rowCount}`;
+    const desc = (t.descripcion || "Sin descripción").replace(/[\r\n|]+/g, " ").trim();
+    const title = t.titulo.replace(/[\r\n|]+/g, " ").trim();
+    const row = `| ${sec.rowCount} | ${rowCode} | ${title} | ${desc} | ${t.tipo || "development"} | ${t.estimado || 3} | ${priorityToLabel(t.prioridad ?? 0)} | - | ${statusToEmoji(t.estado)} |`;
+    const list = insertionsByIdx.get(targetIdx) || [];
+    list.push(row);
+    insertionsByIdx.set(targetIdx, list);
+  }
+
+  // Insert from bottom to top so line indices remain valid
+  const sortedEntries = Array.from(insertionsByIdx.entries()).sort(
+    (a, b) => phaseSections[b[0]].lastTableLineIdx - phaseSections[a[0]].lastTableLineIdx
+  );
+  for (const [secIdx, newRows] of sortedEntries) {
+    const insertAt = phaseSections[secIdx].lastTableLineIdx + 1;
+    updatedLines.splice(insertAt, 0, ...newRows);
+  }
 
   return updatedLines.join("\n");
 }
@@ -432,7 +507,20 @@ export async function exportProjectPlanToGithub(proyectoId: string): Promise<voi
 
   try {
     const existingMd = await fetchPlanFromGithub(project.githubRepo);
-    const updatedMd = updateExistingPlanMarkdown(existingMd, project.tareas);
+    const milestoneNameById = new Map(project.milestones.map((m) => [m.id, m.nombre]));
+    const updatedMd = updateExistingPlanMarkdown(
+      existingMd,
+      project.tareas.map((t) => ({
+        titulo: t.titulo,
+        estado: t.estado,
+        etiquetas: t.etiquetas,
+        descripcion: t.descripcion,
+        tipo: t.tipo,
+        prioridad: t.prioridad,
+        estimado: t.estimado,
+        milestoneNombre: t.milestoneId ? milestoneNameById.get(t.milestoneId) || null : null,
+      }))
+    );
     if (updatedMd !== existingMd) {
       await commitPlanToGithub(
         project.githubRepo,
