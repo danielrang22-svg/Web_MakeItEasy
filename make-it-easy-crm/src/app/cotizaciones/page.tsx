@@ -22,6 +22,18 @@ import { CotizacionView } from "@/components/cotizaciones/CotizacionView";
 import AIBriefInput, { AiProposal } from "@/components/cotizaciones/AIBriefInput";
 import QuotationForm from "@/components/cotizaciones/QuotationForm";
 
+const LOCAL_PROJECTS_ROOT = "C:\\Users\\USUARIO\\OneDrive\\Documentos\\PROYECTOS";
+
+function buildDefaultLocalPath(empresaNombre: string): string {
+    const slug = (empresaNombre || "proyecto")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "") || "proyecto";
+    return `${LOCAL_PROJECTS_ROOT}\\mie-${slug}`;
+}
+
 const ESTADO_STYLES: Record<EstadoCotizacion, { bg: string; text: string; dot: string; icon: React.ReactNode; label: string }> = {
     [EstadoCotizacion.BORRADOR]: { bg: "bg-gray-100 dark:bg-gray-800", text: "text-gray-600 dark:text-gray-400", dot: "#9ca3af", icon: <Clock size={12} />, label: "Borrador" },
     [EstadoCotizacion.REVISION_TECNICA]: { bg: "bg-amber-100 dark:bg-amber-900/30", text: "text-amber-600", dot: "#f59e0b", icon: <Eye size={12} />, label: "Revisión Técnica" },
@@ -328,7 +340,10 @@ export default function CotizacionesPage() {
 
         try {
             const devObj = equipo.find((u) => u.email === selectedDevEmail);
-            const initialLocalPath = localFolderMode === "existing" ? existingLocalPath.trim() || null : null;
+            const initialLocalPath =
+                localFolderMode === "existing"
+                    ? existingLocalPath.trim() || buildDefaultLocalPath(initProjectCot.empresaNombre)
+                    : buildDefaultLocalPath(initProjectCot.empresaNombre);
             const proyecto = await generarDesdeCotizacion(
                 initProjectCot,
                 devObj ? { email: devObj.email, nombre: devObj.nombre } : undefined,
@@ -1013,9 +1028,14 @@ export default function CotizacionesPage() {
                                 />
                             )}
                             {localFolderMode === "create" && (
-                                <p className="text-[11px] text-muted-foreground">
-                                    Al iniciar podrás clonar directamente (si corres en local) o descargar el archivo <strong>.bat</strong> desde la pestaña GitHub del proyecto.
-                                </p>
+                                <div className="space-y-1">
+                                    <p className="text-[11px] font-mono text-emerald-500 bg-background/80 px-2.5 py-1.5 rounded-lg border border-border truncate">
+                                        {buildDefaultLocalPath(initProjectCot.empresaNombre)}
+                                    </p>
+                                    <p className="text-[11px] text-muted-foreground">
+                                        Se asignará en <strong>Documentos\PROYECTOS</strong>. Al abrir el proyecto podrás copiar el comando o descargar el <strong>.bat</strong> para crear/clonar la carpeta en tu PC.
+                                    </p>
+                                </div>
                             )}
                         </div>
 
