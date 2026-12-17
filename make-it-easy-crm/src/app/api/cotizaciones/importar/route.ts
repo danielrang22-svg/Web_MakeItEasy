@@ -91,13 +91,11 @@ export async function POST(request: NextRequest) {
     let baseURL = activeAgent?.conexion?.baseUrl || PROVIDER_BASE_URLS[activeAgent?.conexion?.proveedor ?? 'openai'];
 
     if (!apiKey) {
-      const fallbackConnection = await prisma.aiConnection.findFirst({
-        where: { proveedor: "openai" }
-      });
+      const fallbackConnection = await prisma.aiConnection.findFirst();
       if (fallbackConnection?.apiKey) {
         apiKey = fallbackConnection.apiKey;
         modelo = fallbackConnection.modelo || modelo;
-        baseURL = fallbackConnection.baseUrl || baseURL;
+        baseURL = fallbackConnection.baseUrl || PROVIDER_BASE_URLS[fallbackConnection.proveedor] || baseURL;
       } else {
         apiKey = process.env.OPENAI_API_KEY;
       }
@@ -110,14 +108,12 @@ export async function POST(request: NextRequest) {
     const upperKey = apiKey.toUpperCase();
     const isPlaceholder = upperKey.includes('COLOCA') || upperKey.includes('AQUI_TU_API_KEY') || upperKey.startsWith('SK-COLOCA');
     if (isPlaceholder) {
-      const fallbackConnection = await prisma.aiConnection.findFirst({
-        where: { proveedor: "openai" }
-      });
+      const fallbackConnection = await prisma.aiConnection.findFirst();
       const fallbackKeyUpper = fallbackConnection?.apiKey ? fallbackConnection.apiKey.toUpperCase() : '';
       if (fallbackConnection?.apiKey && !fallbackKeyUpper.includes('COLOCA') && !fallbackKeyUpper.startsWith('SK-COLOCA')) {
         apiKey = fallbackConnection.apiKey;
         modelo = fallbackConnection.modelo || modelo;
-        baseURL = fallbackConnection.baseUrl || baseURL;
+        baseURL = fallbackConnection.baseUrl || PROVIDER_BASE_URLS[fallbackConnection.proveedor] || baseURL;
       } else {
         return NextResponse.json({ error: 'La API Key activa en Ajustes es invalida (valor por defecto). Editala en Ajustes -> Agente IA.' }, { status: 400 });
       }
@@ -125,7 +121,7 @@ export async function POST(request: NextRequest) {
 
     const openai = new OpenAI({
       apiKey,
-      ...(baseURL ? { baseUrl: baseURL } : {}),
+      ...(baseURL ? { baseURL } : {}),
     });
 
     const completion = await openai.chat.completions.create({
