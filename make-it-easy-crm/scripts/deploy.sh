@@ -35,7 +35,7 @@ if [ "${SKIP_SYNC:-0}" != "1" ] && [ -d "$SRC/src" ]; then
     rsync -a "$SRC/prisma/seed.ts" "$APP/prisma/seed.ts"
   fi
   if [ -d "$SRC/prisma/migrations" ]; then
-    rsync -a "$SRC/prisma/migrations/" "$APP/prisma/migrations/"
+    rsync -a --delete "$SRC/prisma/migrations/" "$APP/prisma/migrations/"
   fi
   if [ -f "$SRC/scripts/deploy.sh" ]; then
     mkdir -p "$APP/scripts"
