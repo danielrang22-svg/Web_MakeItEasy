@@ -160,9 +160,9 @@ export async function POST(request: NextRequest) {
     console.error('POST /api/cotizaciones/importar error:', error);
     let msg = error instanceof Error ? error.message : 'Error desconocido al importar';
     
-    // Interceptar el error 401 de OpenAI de raiz
+    // Interceptar el error 401 del proveedor
     if (msg.includes('401') && msg.toLowerCase().includes('api key')) {
-      msg = 'La API Key de OpenAI configurada es incorrecta o es un valor de prueba (ej. COLOCA_AQUI...). Por favor, actualízala con una clave real en Ajustes -> Agente IA.';
+      msg = `La API Key configurada (${baseURL ? 'DeepSeek / Proveedor externo' : 'OpenAI'}) fue rechazada (401). Verifica que sea válida y esté activa en Ajustes -> Agente IA.`;
     }
     
     return NextResponse.json({ error: msg }, { status: 500 });
