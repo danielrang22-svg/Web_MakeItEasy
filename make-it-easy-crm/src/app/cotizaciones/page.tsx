@@ -64,7 +64,8 @@ export default function CotizacionesPage() {
     const [filterEmpresa, setFilterEmpresa] = useState("");
     const [filterContacto, setFilterContacto] = useState("");
     const [filterEstado, setFilterEstado] = useState("");
-    const [activeTab, setActiveTab] = useState<"activas" | "historial">("activas");
+    const [activeTab, setActiveTab] = useState<"todas" | "activas" | "aprobadas" | "ganadas" | "cerradas">("todas");
+    const [contratosList, setContratosList] = useState<Array<{ id: string; cotizacionId: string; estado: string }>>([]);
     const [quickStateMenu, setQuickStateMenu] = useState<string | null>(null); // cotizacion id with open menu
     const quickStateRef = useRef<HTMLDivElement>(null);
     const [userRole, setUserRole] = useState<string>("");
@@ -152,6 +153,10 @@ export default function CotizacionesPage() {
             .then((r) => (r.ok ? r.json() : []))
             .then((list) => { if (Array.isArray(list)) setEquipo(list); })
             .catch(() => {});
+        fetch("/api/contratos")
+            .then((r) => (r.ok ? r.json() : []))
+            .then((list) => { if (Array.isArray(list)) setContratosList(list); })
+            .catch(() => {});
     }, [loadCotizaciones, loadLeads, loadEmpresas, loadContactos, loadProyectos, loadOrdenes]);
 
     // Close quick state menu when clicking outside
@@ -171,9 +176,26 @@ export default function CotizacionesPage() {
     let filtered = getFilteredCotizaciones(store);
     
     if (activeTab === "activas") {
-        filtered = filtered.filter(c => c.estado !== EstadoCotizacion.APROBADA_CLIENTE && c.estado !== EstadoCotizacion.RECHAZADA_CLIENTE);
-    } else {
-        filtered = filtered.filter(c => c.estado === EstadoCotizacion.APROBADA_CLIENTE || c.estado === EstadoCotizacion.RECHAZADA_CLIENTE);
+        filtered = filtered.filter(c =>
+            c.estado === EstadoCotizacion.BORRADOR ||
+            c.estado === EstadoCotizacion.REVISION_TECNICA ||
+            c.estado === EstadoCotizacion.APROBADA_TECNICAMENTE ||
+            c.estado === EstadoCotizacion.ENVIADA_CLIENTE
+        );
+    } else if (activeTab === "aprobadas") {
+        filtered = filtered.filter(c =>
+            c.estado === EstadoCotizacion.APROBADA_CLIENTE ||
+            c.estado === EstadoCotizacion.ACEPTADO ||
+            c.estado === EstadoCotizacion.EN_DESARROLLO ||
+            c.estado === EstadoCotizacion.EN_REVISION
+        );
+    } else if (activeTab === "ganadas") {
+        filtered = filtered.filter(c =>
+            c.estado === EstadoCotizacion.GANADO ||
+            c.estado === EstadoCotizacion.COMPLETADO
+        );
+    } else if (activeTab === "cerradas") {
+        filtered = filtered.filter(c => c.estado === EstadoCotizacion.RECHAZADA_CLIENTE);
     }
 
     if (filterEmpresa) filtered = filtered.filter((c) => c.empresaNombre === filterEmpresa);
@@ -242,6 +264,7 @@ export default function CotizacionesPage() {
 
             if (res.ok) {
                 const contrato = await res.json();
+                setContratosList((prev) => [contrato, ...prev]);
                 const publicLink = `${window.location.origin}/contrato/${contrato.id}`;
                 setGeneratedContractUrl(publicLink);
                 if (contractTipo !== "NDA") {
@@ -475,18 +498,36 @@ export default function CotizacionesPage() {
             </div>
 
             {/* Tabs */}
-            <div className="flex gap-1 bg-muted p-1 rounded-2xl mb-4 w-fit shadow-sm">
-                <button 
+            <div className="flex flex-wrap gap-1 bg-muted p-1 rounded-2xl mb-4 w-fit shadow-sm">
+                <button
+                    onClick={() => setActiveTab("todas")}
+                    className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${activeTab === "todas" ? "bg-card shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                    Todas
+                </button>
+                <button
                     onClick={() => setActiveTab("activas")}
                     className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${activeTab === "activas" ? "bg-card shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}
                 >
                     <FileText size={14} /> En Negociación / Borrador
                 </button>
-                <button 
-                    onClick={() => setActiveTab("historial")}
-                    className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${activeTab === "historial" ? "bg-card shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                <button
+                    onClick={() => setActiveTab("aprobadas")}
+                    className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${activeTab === "aprobadas" ? "bg-card shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}
                 >
-                    <Archive size={14} /> Ganadas (Proyectos Activos)
+                    <CheckCircle size={14} /> Aprobadas
+                </button>
+                <button
+                    onClick={() => setActiveTab("ganadas")}
+                    className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${activeTab === "ganadas" ? "bg-card shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                    <Archive size={14} /> Ganadas
+                </button>
+                <button
+                    onClick={() => setActiveTab("cerradas")}
+                    className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${activeTab === "cerradas" ? "bg-card shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                    Cerradas sin éxito
                 </button>
             </div>
 
@@ -612,13 +653,13 @@ export default function CotizacionesPage() {
 
                             {/* Actions */}
                             <div className="flex gap-2 mt-3 flex-wrap items-center border-t border-border/50 pt-3">
-                                {cot.estado === EstadoCotizacion.APROBADA_CLIENTE && !proyectos.find(p => p.cotizacionId === cot.id) && userRole !== "comercial" ? (
+                                {(cot.estado === EstadoCotizacion.APROBADA_CLIENTE || cot.estado === EstadoCotizacion.ACEPTADO) && !proyectos.find(p => p.cotizacionId === cot.id) && userRole !== "comercial" ? (
                                     <button 
                                         onClick={() => openInitProject(cot)} 
                                         className="px-3 py-1.5 text-xs text-white bg-mie-secondary hover:bg-mie-secondary/90 rounded-lg flex items-center gap-1 font-bold shadow-sm shadow-mie-secondary/20 transition-all mr-2"
-                                        title="Generar proyecto con flujos de automatización"
+                                        title="Crear proyecto, seleccionar desarrollador y generar carpetas"
                                     >
-                                        <Cpu size={14} /> 🚀 Iniciar Proyecto <ArrowRight size={14} />
+                                        <Cpu size={14} /> Crear Proyecto <ArrowRight size={14} />
                                     </button>
                                 ) : (() => {
                                     const existingProject = proyectos.find(p => p.cotizacionId === cot.id);
@@ -631,6 +672,33 @@ export default function CotizacionesPage() {
                                             >
                                                 <CheckCircle size={14} /> Monitorear Proyecto <ArrowRight size={14} />
                                             </button>
+                                        );
+                                    }
+                                    return null;
+                                })()}
+                                {(() => {
+                                    const pendingContract = contratosList.find(c => c.cotizacionId === cot.id && c.estado === "PENDIENTE");
+                                    const signedContract = contratosList.find(c => c.cotizacionId === cot.id && c.estado === "FIRMADO");
+                                    if (pendingContract) {
+                                        const signUrl = `${typeof window !== "undefined" ? window.location.origin : ""}/contrato/${pendingContract.id}`;
+                                        return (
+                                            <button
+                                                onClick={() => {
+                                                    navigator.clipboard.writeText(signUrl);
+                                                    setToast({ message: "Link de firma copiado al portapapeles", type: "success" });
+                                                }}
+                                                className="px-2.5 py-1 text-xs bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 rounded-lg flex items-center gap-1 font-bold"
+                                                title={signUrl}
+                                            >
+                                                <FileText size={12} /> Copiar Link Firma
+                                            </button>
+                                        );
+                                    }
+                                    if (signedContract) {
+                                        return (
+                                            <span className="px-2.5 py-1 text-xs bg-emerald-500/10 text-emerald-600 rounded-lg flex items-center gap-1 font-bold">
+                                                <CheckCircle size={12} /> Contrato Firmado
+                                            </span>
                                         );
                                     }
                                     return null;
