@@ -3,6 +3,13 @@
 import { useEffect, useRef, useState, use } from "react";
 import { useRouter } from "next/navigation";
 import { useProyectosStore } from "@/lib/state/proyectosStore";
+import {
+    ensureDirReadPermission,
+    getSavedProjectDirHandle,
+    pickAndSaveProjectDirHandle,
+    readPlanFromDirectoryHandle,
+    supportsDirectoryPicker,
+} from "@/lib/local/planHandleStore";
 import { useTareasStore, Tarea } from "@/lib/state/tareasStore";
 import { EstadoProyecto, Proyecto, AutomationFlow } from "@/lib/types";
 import { formatCurrency } from "@/lib/constants";
@@ -113,18 +120,81 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
         };
         const interval = setInterval(refreshTasks, 15000);
         window.addEventListener("focus", refreshTasks);
-        return () => {
+        const handleActualizarPlanAuto = async () => {
+        if (!proyecto) return;
+        if (!supportsDirectoryPicker()) {
+            localPlanInputRef.current?.click();
+            return;
+        }
+        setIsSyncingPlan(true);
+        try {
+            let handle = await getSavedProjectDirHandle(proyecto.id);
+            if (!handle || !(await ensureDirReadPermission(handle, true))) {
+                handle = await pickAndSaveProjectDirHandle(proyecto.id);
+            }
+            if (!handle) {
+                setIsSyncingPlan(false);
+                return;
+            }
+            const markdown = await readPlanFromDirectoryHandle(handle);
+            const res = await fetch(`/api/proyectos/${proyecto.id}/sync-plan`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ markdown }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                throw new Error(data.error || "No se pudo actualizar el plan");
+            }
+            setToast({
+                message: `Plan actualizado: ${data.phasesSynced} fases, ${data.tasksSynced} tareas${data.githubSynced ? " (CRM + GitHub)" : ""}`,
+                type: "success",
+            });
+            loadTareas(proyecto.id);
+            loadMilestones(proyecto.id);
+        } catch (err: unknown) {
+            if (err instanceof Error && err.name === "AbortError") {
+                setIsSyncingPlan(false);
+                return;
+            }
+            setToast({
+                message: err instanceof Error ? err.message : "Error al leer _BLUEPRINT/PLAN_DE_TRABAJO.md de la carpeta",
+                type: "error",
+            });
+        } finally {
+            setIsSyncingPlan(false);
+        }
+    };
+
+    return () => {
             clearInterval(interval);
             window.removeEventListener("focus", refreshTasks);
         };
     }, [id, loadTareas, loadMilestones]);
 
-    // Auto-sync periódico del PLAN_DE_TRABAJO.md desde GitHub cada 5 minutos
+    // Auto-sync periódico del PLAN_DE_TRABAJO.md cada 5 minutos (carpeta local si está autorizada, o GitHub)
     useEffect(() => {
-        if (!proyecto?.githubRepo || proyecto.canEdit === false) return;
+        if (!proyecto?.id || proyecto.canEdit === false) return;
         const runAutoPlanSync = async () => {
             if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
             try {
+                const savedHandle = await getSavedProjectDirHandle(proyecto.id);
+                if (savedHandle && (await ensureDirReadPermission(savedHandle, false))) {
+                    const markdown = await readPlanFromDirectoryHandle(savedHandle);
+                    if (markdown.trim()) {
+                        const res = await fetch(`/api/proyectos/${proyecto.id}/sync-plan`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ markdown, silent: true }),
+                        });
+                        if (res.ok) {
+                            loadTareas(proyecto.id);
+                            loadMilestones(proyecto.id);
+                        }
+                        return;
+                    }
+                }
+                if (!proyecto.githubRepo) return;
                 const res = await fetch(`/api/proyectos/${proyecto.id}/sync-plan`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
@@ -136,11 +206,57 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                     loadMilestones(proyecto.id);
                 }
             } catch {
-                // ignore transient network errors
+                // ignore transient errors
             }
         };
         const interval = setInterval(() => void runAutoPlanSync(), 5 * 60 * 1000);
-        return () => clearInterval(interval);
+        const handleActualizarPlanAuto = async () => {
+        if (!proyecto) return;
+        if (!supportsDirectoryPicker()) {
+            localPlanInputRef.current?.click();
+            return;
+        }
+        setIsSyncingPlan(true);
+        try {
+            let handle = await getSavedProjectDirHandle(proyecto.id);
+            if (!handle || !(await ensureDirReadPermission(handle, true))) {
+                handle = await pickAndSaveProjectDirHandle(proyecto.id);
+            }
+            if (!handle) {
+                setIsSyncingPlan(false);
+                return;
+            }
+            const markdown = await readPlanFromDirectoryHandle(handle);
+            const res = await fetch(`/api/proyectos/${proyecto.id}/sync-plan`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ markdown }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                throw new Error(data.error || "No se pudo actualizar el plan");
+            }
+            setToast({
+                message: `Plan actualizado: ${data.phasesSynced} fases, ${data.tasksSynced} tareas${data.githubSynced ? " (CRM + GitHub)" : ""}`,
+                type: "success",
+            });
+            loadTareas(proyecto.id);
+            loadMilestones(proyecto.id);
+        } catch (err: unknown) {
+            if (err instanceof Error && err.name === "AbortError") {
+                setIsSyncingPlan(false);
+                return;
+            }
+            setToast({
+                message: err instanceof Error ? err.message : "Error al leer _BLUEPRINT/PLAN_DE_TRABAJO.md de la carpeta",
+                type: "error",
+            });
+        } finally {
+            setIsSyncingPlan(false);
+        }
+    };
+
+    return () => clearInterval(interval);
     }, [proyecto?.id, proyecto?.githubRepo, proyecto?.canEdit, loadTareas, loadMilestones]);
 
     const projectGastos = gastos.filter(g => g.proyectoId === id);
@@ -397,6 +513,52 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
         } catch (err: unknown) {
             setToast({
                 message: err instanceof Error ? err.message : "Error cargando plan local",
+                type: "error",
+            });
+        } finally {
+            setIsSyncingPlan(false);
+        }
+    };
+
+    const handleActualizarPlanAuto = async () => {
+        if (!proyecto) return;
+        if (!supportsDirectoryPicker()) {
+            localPlanInputRef.current?.click();
+            return;
+        }
+        setIsSyncingPlan(true);
+        try {
+            let handle = await getSavedProjectDirHandle(proyecto.id);
+            if (!handle || !(await ensureDirReadPermission(handle, true))) {
+                handle = await pickAndSaveProjectDirHandle(proyecto.id);
+            }
+            if (!handle) {
+                setIsSyncingPlan(false);
+                return;
+            }
+            const markdown = await readPlanFromDirectoryHandle(handle);
+            const res = await fetch(`/api/proyectos/${proyecto.id}/sync-plan`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ markdown }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                throw new Error(data.error || "No se pudo actualizar el plan");
+            }
+            setToast({
+                message: `Plan actualizado: ${data.phasesSynced} fases, ${data.tasksSynced} tareas${data.githubSynced ? " (CRM + GitHub)" : ""}`,
+                type: "success",
+            });
+            loadTareas(proyecto.id);
+            loadMilestones(proyecto.id);
+        } catch (err: unknown) {
+            if (err instanceof Error && err.name === "AbortError") {
+                setIsSyncingPlan(false);
+                return;
+            }
+            setToast({
+                message: err instanceof Error ? err.message : "Error al leer _BLUEPRINT/PLAN_DE_TRABAJO.md de la carpeta",
                 type: "error",
             });
         } finally {
@@ -825,9 +987,9 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                         <>
                                             <button
                                                 type="button"
-                                                onClick={() => localPlanInputRef.current?.click()}
+                                                onClick={() => void handleActualizarPlanAuto()}
                                                 disabled={isSyncingPlan}
-                                                title="Seleccionar _BLUEPRINT/PLAN_DE_TRABAJO.md de la carpeta del proyecto para actualizar CRM y GitHub"
+                                                title="Leer _BLUEPRINT/PLAN_DE_TRABAJO.md automáticamente de la carpeta del proyecto y actualizar CRM + GitHub"
                                                 className="bg-mie-blue/10 hover:bg-mie-blue/20 text-mie-blue px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors"
                                             >
                                                 {isSyncingPlan ? <Loader2 size={14} className="animate-spin" /> : <FolderOpen size={14} />}
@@ -962,7 +1124,53 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                             {equipo
                                 .filter((u) => {
                                     const email = u.email.toLowerCase();
-                                    return (
+                                    const handleActualizarPlanAuto = async () => {
+        if (!proyecto) return;
+        if (!supportsDirectoryPicker()) {
+            localPlanInputRef.current?.click();
+            return;
+        }
+        setIsSyncingPlan(true);
+        try {
+            let handle = await getSavedProjectDirHandle(proyecto.id);
+            if (!handle || !(await ensureDirReadPermission(handle, true))) {
+                handle = await pickAndSaveProjectDirHandle(proyecto.id);
+            }
+            if (!handle) {
+                setIsSyncingPlan(false);
+                return;
+            }
+            const markdown = await readPlanFromDirectoryHandle(handle);
+            const res = await fetch(`/api/proyectos/${proyecto.id}/sync-plan`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ markdown }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                throw new Error(data.error || "No se pudo actualizar el plan");
+            }
+            setToast({
+                message: `Plan actualizado: ${data.phasesSynced} fases, ${data.tasksSynced} tareas${data.githubSynced ? " (CRM + GitHub)" : ""}`,
+                type: "success",
+            });
+            loadTareas(proyecto.id);
+            loadMilestones(proyecto.id);
+        } catch (err: unknown) {
+            if (err instanceof Error && err.name === "AbortError") {
+                setIsSyncingPlan(false);
+                return;
+            }
+            setToast({
+                message: err instanceof Error ? err.message : "Error al leer _BLUEPRINT/PLAN_DE_TRABAJO.md de la carpeta",
+                type: "error",
+            });
+        } finally {
+            setIsSyncingPlan(false);
+        }
+    };
+
+    return (
                                         email === "daniel.makeiteasy@gmail.com" ||
                                         email === "cristian.makeiteasy@gmail.com" ||
                                         u.rol === "desarrollador" ||
@@ -975,7 +1183,53 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                     .map((s) => s.trim().toLowerCase())
                                     .filter(Boolean);
                                 const selected = currentEmails.includes(u.email.toLowerCase());
-                                return (
+                                const handleActualizarPlanAuto = async () => {
+        if (!proyecto) return;
+        if (!supportsDirectoryPicker()) {
+            localPlanInputRef.current?.click();
+            return;
+        }
+        setIsSyncingPlan(true);
+        try {
+            let handle = await getSavedProjectDirHandle(proyecto.id);
+            if (!handle || !(await ensureDirReadPermission(handle, true))) {
+                handle = await pickAndSaveProjectDirHandle(proyecto.id);
+            }
+            if (!handle) {
+                setIsSyncingPlan(false);
+                return;
+            }
+            const markdown = await readPlanFromDirectoryHandle(handle);
+            const res = await fetch(`/api/proyectos/${proyecto.id}/sync-plan`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ markdown }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                throw new Error(data.error || "No se pudo actualizar el plan");
+            }
+            setToast({
+                message: `Plan actualizado: ${data.phasesSynced} fases, ${data.tasksSynced} tareas${data.githubSynced ? " (CRM + GitHub)" : ""}`,
+                type: "success",
+            });
+            loadTareas(proyecto.id);
+            loadMilestones(proyecto.id);
+        } catch (err: unknown) {
+            if (err instanceof Error && err.name === "AbortError") {
+                setIsSyncingPlan(false);
+                return;
+            }
+            setToast({
+                message: err instanceof Error ? err.message : "Error al leer _BLUEPRINT/PLAN_DE_TRABAJO.md de la carpeta",
+                type: "error",
+            });
+        } finally {
+            setIsSyncingPlan(false);
+        }
+    };
+
+    return (
                                     <button
                                         key={u.id}
                                         type="button"
