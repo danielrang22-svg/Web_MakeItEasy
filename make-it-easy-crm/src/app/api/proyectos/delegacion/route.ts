@@ -2,16 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { verifyAuthRole } from "@/lib/auth";
 import { auditLog } from "@/lib/audit";
+import { isDelegationActiveAt } from "@/lib/proyectoAccess";
 
 export async function GET(request: NextRequest) {
   const auth = await verifyAuthRole(request);
   if (!auth) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 
   try {
-    const delegaciones = await prisma.delegacionAcceso.findMany({
+    const rows = await prisma.delegacionAcceso.findMany({
       where: { activo: true },
       orderBy: { createdAt: "desc" },
     });
+    const now = new Date();
+    const delegaciones = rows.filter((d) => isDelegationActiveAt(d, now));
 
     return NextResponse.json({
       currentUser: {
@@ -41,6 +44,11 @@ export async function POST(request: NextRequest) {
     const activo = Boolean(body.activo);
     const motivo = String(body.motivo || "Vacaciones").trim() || "Vacaciones";
     const otorgadoPorEmail = auth.email.trim().toLowerCase();
+    const rawFechaFin = body.fechaFin ? String(body.fechaFin).trim() : "";
+    const parsedFechaFin = rawFechaFin
+      ? new Date(rawFechaFin.length === 10 ? `${rawFechaFin}T23:59:59.999Z` : rawFechaFin)
+      : null;
+    const fechaFin = parsedFechaFin && !Number.isNaN(parsedFechaFin.getTime()) ? parsedFechaFin : null;
 
     if (activo) {
       await prisma.delegacionAcceso.updateMany({
@@ -55,6 +63,7 @@ export async function POST(request: NextRequest) {
           activo: true,
           motivo,
           fechaInicio: new Date(),
+          fechaFin,
         },
       });
       auditLog("DELEGACION_ACTIVADA", `${otorgadoPorEmail} -> ${delegadoEmail} (${motivo})`, auth.email);

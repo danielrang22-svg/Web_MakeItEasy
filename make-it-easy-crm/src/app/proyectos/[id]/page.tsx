@@ -355,8 +355,8 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                         <select 
                             value={proyecto.estado} 
                             onChange={(e) => handleStatusChange(e.target.value as EstadoProyecto)}
-                            disabled={isSaving}
-                            className={`px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider outline-none border border-border bg-card cursor-pointer transition-colors ${estilo?.text}`}
+                            disabled={isSaving || proyecto.canEdit === false}
+                            className={`px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider outline-none border border-border bg-card cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${estilo?.text}`}
                         >
                             {Object.values(EstadoProyecto).map(opt => (
                                 <option key={opt} value={opt}>{ESTADO_PROYECTO_STYLES[opt]?.label || opt}</option>
@@ -757,25 +757,29 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                             )}
                                         </>
                                     )}
-                                    <button 
-                                        onClick={() => setShowAiTask(true)}
-                                        className="bg-mie-purple/10 hover:bg-mie-purple/20 text-mie-purple px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors"
-                                    >
-                                        <Sparkles size={14} /> IA Generador
-                                    </button>
-                                    <button 
-                                        onClick={() => setShowCreateTask(true)}
-                                        className="bg-mie-primary text-white hover:bg-mie-primary/90 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors"
-                                    >
-                                        <Plus size={14} /> Nueva Tarea
-                                    </button>
+                                    {proyecto.canEdit !== false && (
+                                        <>
+                                            <button 
+                                                onClick={() => setShowAiTask(true)}
+                                                className="bg-mie-purple/10 hover:bg-mie-purple/20 text-mie-purple px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors"
+                                            >
+                                                <Sparkles size={14} /> IA Generador
+                                            </button>
+                                            <button 
+                                                onClick={() => setShowCreateTask(true)}
+                                                className="bg-mie-primary text-white hover:bg-mie-primary/90 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors"
+                                            >
+                                                <Plus size={14} /> Nueva Tarea
+                                            </button>
+                                        </>
+                                    )}
                                 </div>
                             </div>
                             
                             {taskViewMode === "linear" ? (
                                 <LinearPlanView onTaskClick={(t) => setSelectedTask(t)} />
                             ) : taskViewMode === "board" ? (
-                                <TaskBoard onTaskClick={(t) => setSelectedTask(t)} />
+                                <TaskBoard onTaskClick={(t) => setSelectedTask(t)} readOnly={proyecto.canEdit === false} />
                             ) : (
                                 <div className="h-[500px]">
                                     <TaskListView tareas={tareas} />

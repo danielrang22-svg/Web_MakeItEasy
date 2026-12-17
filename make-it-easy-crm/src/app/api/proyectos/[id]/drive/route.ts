@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { verifyAuthRole } from "@/lib/auth";
 import { auditLog } from "@/lib/audit";
 import { recordProjectEvent } from "@/lib/notify";
+import { canUserEditProyecto } from "@/lib/proyectoAccess";
 import {
   buildDriveFolderUrl,
   createProjectDriveStructure,
@@ -21,6 +22,10 @@ export async function POST(
     }
 
     const { id } = await props.params;
+    const canEdit = await canUserEditProyecto(id, auth.email, auth.role);
+    if (!canEdit) {
+      return NextResponse.json({ error: "Solo tienes permiso de lectura en este proyecto." }, { status: 403 });
+    }
     const body = await request.json().catch(() => ({}));
     const mode = body.mode === "link" ? "link" : "create";
 

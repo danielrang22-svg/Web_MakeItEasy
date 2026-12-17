@@ -21,6 +21,7 @@ import TaskCard from "./TaskCard";
 
 interface TaskBoardProps {
   onTaskClick: (task: Tarea) => void;
+  readOnly?: boolean;
 }
 
 const COLUMNS = [
@@ -32,7 +33,7 @@ const COLUMNS = [
   { id: "COMPLETADO", title: "Completado" }
 ];
 
-export default function TaskBoard({ onTaskClick }: TaskBoardProps) {
+export default function TaskBoard({ onTaskClick, readOnly = false }: TaskBoardProps) {
   const { tareas, moveTarea } = useTareasStore();
   const [activeId, setActiveId] = useState<string | null>(null);
 
@@ -72,6 +73,7 @@ export default function TaskBoard({ onTaskClick }: TaskBoardProps) {
     const task = tareas.find((t) => t.id === taskId);
     if (!task) return;
 
+    if (readOnly) return;
     if (targetState !== task.estado) {
       moveTarea(taskId, targetState);
     }

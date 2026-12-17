@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getProjectAccess, parseDevEmails } from "../proyectoAccess";
+import { getProjectAccess, isDelegationActiveAt, parseDevEmails } from "../proyectoAccess";
 
 test("parseDevEmails normaliza uno o varios correos separados por coma", () => {
   assert.deepEqual(parseDevEmails(null), []);
@@ -58,4 +58,12 @@ test("Cristian pasa a editor delegado en proyectos de Daniel cuando hay delegaci
   assert.equal(res.canView, true);
   assert.equal(res.canEdit, true);
   assert.equal(res.accessMode, "delegated");
+});
+
+test("isDelegationActiveAt respeta fechaFin de expiración automática", () => {
+  const now = new Date("2026-12-20T12:00:00Z");
+  assert.equal(isDelegationActiveAt({ activo: true, fechaFin: null }, now), true);
+  assert.equal(isDelegationActiveAt({ activo: true, fechaFin: "2026-12-21T23:59:59Z" }, now), true);
+  assert.equal(isDelegationActiveAt({ activo: true, fechaFin: "2026-12-19T23:59:59Z" }, now), false);
+  assert.equal(isDelegationActiveAt({ activo: false, fechaFin: "2026-12-25T23:59:59Z" }, now), false);
 });

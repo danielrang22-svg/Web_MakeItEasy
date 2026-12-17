@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { verifyAuthRole } from "@/lib/auth";
+import { canUserEditProyecto } from "@/lib/proyectoAccess";
 
 function getWebhookUrl(): string {
   const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://crm.makeiteasycol.com").replace(/\/$/, "");
@@ -109,6 +110,10 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
   if (!auth) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 
   const { id } = await props.params;
+  const canEdit = await canUserEditProyecto(id, auth.email, auth.role);
+  if (!canEdit) {
+    return NextResponse.json({ error: "Solo tienes permiso de lectura en este proyecto." }, { status: 403 });
+  }
   const proyecto = await prisma.proyecto.findUnique({
     where: { id },
     select: { id: true, githubRepo: true },

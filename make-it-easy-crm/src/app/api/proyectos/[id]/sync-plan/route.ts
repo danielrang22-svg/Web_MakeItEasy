@@ -9,6 +9,7 @@ import {
 } from "@/lib/github/syncService";
 import { buildInitialPlanMarkdown } from "@/lib/github/planTemplate";
 import { recordProjectEvent } from "@/lib/notify";
+import { canUserEditProyecto } from "@/lib/proyectoAccess";
 
 export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   try {
@@ -16,6 +17,10 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     if (!auth) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 
     const { id } = await props.params;
+    const canEdit = await canUserEditProyecto(id, auth.email, auth.role);
+    if (!canEdit) {
+      return NextResponse.json({ error: "Solo tienes permiso de lectura en este proyecto." }, { status: 403 });
+    }
     const body = await request.json().catch(() => ({}));
     const mode = body.mode === "init" ? "init" : "sync";
 

@@ -55,6 +55,16 @@ export function getProjectAccess(input: {
   return { canView: true, canEdit: false, accessMode: "readonly", isShared, developers };
 }
 
+export function isDelegationActiveAt(
+  delegation: { activo: boolean; fechaFin?: Date | string | null },
+  now: Date = new Date()
+): boolean {
+  if (!delegation.activo) return false;
+  if (!delegation.fechaFin) return true;
+  const end = typeof delegation.fechaFin === "string" ? new Date(delegation.fechaFin) : delegation.fechaFin;
+  return !Number.isNaN(end.getTime()) && end.getTime() >= now.getTime();
+}
+
 export async function getActiveGrantorsForUser(delegadoEmail: string): Promise<string[]> {
   try {
     const rows = await prisma.delegacionAcceso.findMany({
@@ -62,9 +72,10 @@ export async function getActiveGrantorsForUser(delegadoEmail: string): Promise<s
         delegadoEmail: delegadoEmail.trim().toLowerCase(),
         activo: true,
       },
-      select: { otorgadoPorEmail: true },
+      select: { otorgadoPorEmail: true, activo: true, fechaFin: true },
     });
-    return rows.map((r) => r.otorgadoPorEmail.toLowerCase());
+    const now = new Date();
+    return rows.filter((r) => isDelegationActiveAt(r, now)).map((r) => r.otorgadoPorEmail.toLowerCase());
   } catch {
     return [];
   }

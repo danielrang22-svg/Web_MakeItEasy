@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAuthRole } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { canUserEditProyecto } from "@/lib/proyectoAccess";
 
 export async function GET(request: NextRequest) {
   const auth = await verifyAuthRole(request);
@@ -35,6 +36,11 @@ export async function POST(request: NextRequest) {
 
     if (!proyectoId || !entrada || !autorNombre || !autorEmail) {
       return NextResponse.json({ error: "Faltan campos requeridos" }, { status: 400 });
+    }
+
+    const canEdit = await canUserEditProyecto(proyectoId, auth.email, auth.role);
+    if (!canEdit) {
+      return NextResponse.json({ error: "Solo tienes permiso de lectura en este proyecto." }, { status: 403 });
     }
 
     const entry = await prisma.bitacoraProyecto.create({
