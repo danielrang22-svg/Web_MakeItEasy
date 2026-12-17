@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
 import OpenAI from "openai";
 import { verifyAuthRole } from "@/lib/auth";
-import { resolveActiveAiConnection } from "@/lib/ai/resolveConnection";
+import { compactAiText, resolveActiveAiConnection } from "@/lib/ai/resolveConnection";
 import mammoth from "mammoth";
 
 export async function POST(request: NextRequest) {
@@ -23,7 +22,10 @@ export async function POST(request: NextRequest) {
     }
     const apiKey = resolved.apiKey;
 
-    const openai = new OpenAI({ apiKey });
+    const openai = new OpenAI({
+      apiKey,
+      ...(resolved.baseURL ? { baseURL: resolved.baseURL } : {}),
+    });
 
     let documentText = "";
     const imageParts: { type: "image_url", image_url: { url: string } }[] = [];
@@ -95,20 +97,23 @@ INSTRUCCIONES:
   ]
 }`;
 
+    const compactedDocText = compactAiText(documentText, 14000);
+
     const messages: any[] = [
       { role: "system", content: systemPrompt },
       { 
         role: "user", 
         content: imageParts.length > 0 
-          ? [{ type: "text", text: `DOCUMENTOS DE TEXTO:\n${documentText}` }, ...imageParts]
-          : `DOCUMENTOS DE TEXTO:\n${documentText}` 
+          ? [{ type: "text", text: `DOCUMENTOS DE TEXTO:\n${compactedDocText}` }, ...imageParts]
+          : `DOCUMENTOS DE TEXTO:\n${compactedDocText}` 
       }
     ];
 
     const completion = await openai.chat.completions.create({
-      model: imageParts.length > 0 ? "gpt-4o" : "gpt-4o-mini",
+      model: resolved.modelo,
       messages,
-      temperature: 0.5,
+      temperature: 0.2,
+      max_tokens: 1800,
       response_format: { type: "json_object" }
     });
 

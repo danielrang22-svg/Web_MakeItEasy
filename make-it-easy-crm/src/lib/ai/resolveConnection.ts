@@ -15,6 +15,18 @@ export interface ResolvedAiConnection {
   baseURL?: string;
 }
 
+export function compactAiText(text: string, maxChars = 14000): string {
+  if (!text) return "";
+  const compacted = text
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map((line) => line.replace(/[ \t]{2,}/g, " ").trim())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return compacted.length > maxChars ? compacted.slice(0, maxChars) : compacted;
+}
+
 export function isPlaceholderApiKey(key?: string | null): boolean {
   if (!key) return true;
   const upper = key.trim().toUpperCase();

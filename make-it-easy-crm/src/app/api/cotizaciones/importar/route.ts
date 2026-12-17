@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
 import { verifyAuthRole } from '@/lib/auth';
-import { resolveActiveAiConnection } from '@/lib/ai/resolveConnection';
-import prisma from '@/lib/prisma';
+import { compactAiText, resolveActiveAiConnection } from '@/lib/ai/resolveConnection';
 
 export async function POST(request: NextRequest) {
   try {
@@ -47,10 +46,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Formato no soportado. Usa PDF, DOCX o TXT.' }, { status: 400 });
     }
 
-    // Limitar el texto extraído para no desbordar el token limit (aprox 30k chars)
-    if (extractedText.length > 30000) {
-      extractedText = extractedText.substring(0, 30000);
-    }
+    extractedText = compactAiText(extractedText, 14000);
 
     // Prompt para estructurar la cotización
     const systemPrompt = `
@@ -91,8 +87,8 @@ export async function POST(request: NextRequest) {
         { role: 'system', content: systemPrompt },
         { role: 'user', content: `Extrae la información de esta cotización y conviértela en JSON:\n\n${extractedText}` },
       ],
-      temperature: 0.2,
-      max_tokens: 3000,
+      temperature: 0.1,
+      max_tokens: 1800,
       response_format: { type: 'json_object' },
     });
 
