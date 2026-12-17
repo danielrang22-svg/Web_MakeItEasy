@@ -1,7 +1,7 @@
 import { formatCurrency } from "@/lib/constants";
 import { SIGNATURE_ASSETS } from "./signatureAssets";
 
-export type TipoDocumentoLegal = "CONTRATO_Y_NDA" | "CONTRATO" | "NDA";
+export type TipoDocumentoLegal = "CONTRATO_Y_NDA" | "CONTRATO" | "NDA" | "OTROSI";
 export type EntidadFirmante = "VIBRAND" | "MAKE_IT_EASY";
 
 export interface EntidadLegalConfig {
@@ -99,12 +99,39 @@ Las obligaciones de confidencialidad permanecerán vigentes durante toda la rela
 `.trim();
 }
 
+export function generateOtrosiSection(data: ContractTemplateData): string {
+  const entidad = ENTIDADES_LEGALES[data.entidadFirmante || "VIBRAND"];
+  const providerClause = getProviderPartyClause(entidad);
+  const totalFormatted = formatCurrency(data.totalProyectoCore, data.moneda);
+
+  return `
+# OTROSÍ MODIFICATORIO / ADICIONAL AL CONTRATO
+
+Entre los suscritos, por una parte ${providerClause}, en adelante **EL PROVEEDOR**, y por la otra parte **${data.empresaNombre.toUpperCase()}**, representada por **${data.contactoNombre}**, en adelante **EL CLIENTE**, acuerdan suscribir el presente **OTROSÍ** al contrato vinculado a la propuesta **${data.codigo}** ("${data.tituloPropuesta}"), el cual se regirá por las siguientes modificaciones y/o adiciones:
+
+---
+
+### CLÁUSULA 1: ALCANCE Y MODIFICACIONES ACORDADAS
+Se adicionan o ajustan las siguientes condiciones al contrato principal previamente suscrito:
+
+${data.condicionesPago?.trim() || "1. Alcance adicional / ajustes definidos entre las partes para la ejecución del proyecto."}
+
+### CLÁUSULA 2: VALOR DE REFERENCIA Y VIGENCIA
+- Valor base de referencia del proyecto: **${totalFormatted} ${data.moneda}**.
+- Las demás cláusulas, términos, confidencialidad (NDA) y condiciones del contrato principal permanecen vigentes e inalteradas en todo lo que no haya sido expresamente modificado por este Otrosí.
+- Este documento se perfecciona mediante firma electrónica conforme a la Ley 527 de 1999 y el Decreto 2364 de 2012.
+`.trim();
+}
+
 export function generateStandardContract(data: ContractTemplateData): string {
   const tipo: TipoDocumentoLegal = data.tipo || "CONTRATO_Y_NDA";
   const entidad = ENTIDADES_LEGALES[data.entidadFirmante || "VIBRAND"];
 
   if (tipo === "NDA") {
     return generateNdaSection(data, true);
+  }
+  if (tipo === "OTROSI") {
+    return generateOtrosiSection(data);
   }
 
   let phasesText = "";

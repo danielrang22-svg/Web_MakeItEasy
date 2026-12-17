@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
       yaFirmado,
     } = body;
 
-    const validTipos: TipoDocumentoLegal[] = ["CONTRATO_Y_NDA", "CONTRATO", "NDA"];
+    const validTipos: TipoDocumentoLegal[] = ["CONTRATO_Y_NDA", "CONTRATO", "NDA", "OTROSI"];
     const validEntidades: EntidadFirmante[] = ["VIBRAND", "MAKE_IT_EASY"];
     const docTipo: TipoDocumentoLegal = validTipos.includes(tipo) ? tipo : "CONTRATO_Y_NDA";
     const docEntidad: EntidadFirmante = validEntidades.includes(entidadFirmante) ? entidadFirmante : "VIBRAND";

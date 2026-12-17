@@ -53,3 +53,15 @@ test("permite generar un NDA independiente sin cláusulas comerciales", () => {
   assert.ok(doc.includes("CLÁUSULA NDA-1"));
   assert.ok(!doc.includes("CLÁUSULA SEGUNDA: VALOR Y FORMA DE PAGO"));
 });
+
+test("permite generar un Otrosí modificatorio cuando el contrato ya fue firmado", () => {
+  const doc = generateStandardContract({
+    ...BASE_DATA,
+    tipo: "OTROSI",
+    entidadFirmante: "VIBRAND",
+    condicionesPago: "Se agrega módulo de reportes por $1.200.000 COP",
+  });
+  assert.ok(doc.includes("OTROSÍ MODIFICATORIO / ADICIONAL AL CONTRATO"));
+  assert.ok(doc.includes("Se agrega módulo de reportes por $1.200.000 COP"));
+  assert.ok(doc.includes("VIBRAND COL S.A.S."));
+});

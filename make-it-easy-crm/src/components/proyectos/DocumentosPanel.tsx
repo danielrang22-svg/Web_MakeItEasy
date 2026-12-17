@@ -292,9 +292,11 @@ export default function DocumentosPanel({
                     <FileText size={15} className="text-mie-secondary" />
                     {c.tipo === "NDA"
                       ? "Acuerdo de Confidencialidad (NDA)"
-                      : c.tipo === "CONTRATO"
-                        ? "Contrato de Servicios"
-                        : "Contrato + NDA"}{" "}
+                      : c.tipo === "OTROSI"
+                        ? "Otrosí Modificatorio"
+                        : c.tipo === "CONTRATO"
+                          ? "Contrato de Servicios"
+                          : "Contrato + NDA"}{" "}
                     - {c.cotizacion?.codigo || "Cotización"}
                   </span>
 
