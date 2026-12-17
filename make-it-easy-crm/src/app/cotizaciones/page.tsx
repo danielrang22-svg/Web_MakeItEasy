@@ -128,6 +128,8 @@ export default function CotizacionesPage() {
     const [generatedContractUrl, setGeneratedContractUrl] = useState<string | null>(null);
     const [isGeneratingContract, setIsGeneratingContract] = useState(false);
     const [copiedContract, setCopiedContract] = useState(false);
+    const [aiContractPrompt, setAiContractPrompt] = useState("");
+    const [isAiAssistingContract, setIsAiAssistingContract] = useState(false);
 
     function openGenerateContract(cot: Cotizacion, mode: "create" | "update" | "otrosi" = "create") {
         const pending = contratosList.find((c) => c.cotizacionId === cot.id && c.estado === "PENDIENTE");
@@ -161,6 +163,52 @@ export default function CotizacionesPage() {
         }
         setGeneratedContractUrl(null);
         setCopiedContract(false);
+        setAiContractPrompt("");
+    }
+
+    async function handleAiAssistContract() {
+        if (!contractModalCot) return;
+        if (!aiContractPrompt.trim()) {
+            setToast({ message: "Escribe qué deseas actualizar o agregar con la IA.", type: "error" });
+            return;
+        }
+        setIsAiAssistingContract(true);
+        try {
+            const isOtrosi = contractTipo === "OTROSI" && !editingContractId;
+            const res = await fetch("/api/contratos/asistir-ai", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    mode: isOtrosi ? "otrosi" : "update",
+                    instrucciones: aiContractPrompt,
+                    contenidoActual: contractCustomText,
+                    entidadFirmante: contractEntidad,
+                    cotizacion: {
+                        codigo: contractModalCot.codigo,
+                        empresaNombre: contractModalCot.empresaNombre,
+                        contactoNombre: contractModalCot.contactoNombre,
+                        tituloPropuesta: contractModalCot.tituloPropuesta,
+                        totalProyectoCore: contractModalCot.totalProyectoCore,
+                        moneda: contractModalCot.moneda,
+                    },
+                }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || "No se pudo generar con IA");
+            setContractOrigen("CARGADO");
+            setContractCustomText(data.text || "");
+            setToast({
+                message: isOtrosi ? "Borrador de Otrosí generado con IA" : "Contrato actualizado con IA",
+                type: "success",
+            });
+        } catch (err: unknown) {
+            setToast({
+                message: err instanceof Error ? err.message : "Error al usar IA en el contrato",
+                type: "error",
+            });
+        } finally {
+            setIsAiAssistingContract(false);
+        }
     }
 
     async function handleContractFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -819,12 +867,20 @@ export default function CotizacionesPage() {
                                     const hasSigned = contratosList.some(c => c.cotizacionId === cot.id && c.estado === "FIRMADO");
                                     if (hasPending) {
                                         return (
-                                            <button
-                                                onClick={() => openGenerateContract(cot, "update")}
-                                                className="px-2 py-1 text-xs text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/10 rounded-lg flex items-center gap-1 font-semibold"
-                                            >
-                                                <FileText size={12} /> Actualizar Contrato
-                                            </button>
+                                            <>
+                                                <button
+                                                    onClick={() => openGenerateContract(cot, "update")}
+                                                    className="px-2 py-1 text-xs text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/10 rounded-lg flex items-center gap-1 font-semibold"
+                                                >
+                                                    <FileText size={12} /> Actualizar Contrato
+                                                </button>
+                                                <button
+                                                    onClick={() => openGenerateContract(cot, "otrosi")}
+                                                    className="px-2 py-1 text-xs text-sky-500 hover:bg-sky-500/10 rounded-lg flex items-center gap-1 font-semibold"
+                                                >
+                                                    <FileText size={12} /> Crear Otrosí
+                                                </button>
+                                            </>
                                         );
                                     }
                                     if (hasSigned) {
@@ -1269,21 +1325,59 @@ export default function CotizacionesPage() {
                                         >
                                             Crear automático
                                         </button>
-                                        <button
+                                            <button
                                             type="button"
                                             onClick={() => setContractOrigen("CARGADO")}
                                             className={`py-2 px-3 rounded-xl font-bold border transition-all ${contractOrigen === "CARGADO" ? "bg-mie-primary/15 border-mie-primary text-mie-primary" : "bg-[#1C2638] border-border text-muted-foreground"}`}
                                         >
-                                            Cargar contrato (PDF/DOCX)
+                                            {editingContractId ? "Cargar / editar actualizado" : contractTipo === "OTROSI" ? "Cargar Otrosí manual / IA" : "Cargar contrato (PDF/DOCX)"}
                                         </button>
                                     </div>
                                 </div>
+
+                                {(editingContractId || contractTipo === "OTROSI") && (
+                                    <div className="p-3.5 bg-mie-primary/10 border border-mie-primary/30 rounded-2xl space-y-2">
+                                        <label className="text-xs font-bold text-mie-primary flex items-center gap-1.5">
+                                            <Sparkles size={14} />
+                                            {editingContractId ? "Actualizar contrato con IA" : "Generar Otrosí con IA"}
+                                        </label>
+                                        <div className="flex gap-2">
+                                            <input
+                                                type="text"
+                                                value={aiContractPrompt}
+                                                onChange={(e) => setAiContractPrompt(e.target.value)}
+                                                placeholder={
+                                                    editingContractId
+                                                        ? "Ej: Cambia la forma de pago a 3 cuotas iguales y extiende plazo a 45 días"
+                                                        : "Ej: Agregar módulo de reportes por $1.200.000 COP y 15 días adicionales"
+                                                }
+                                                className="flex-1 px-3 py-2 bg-background border border-border rounded-xl text-xs text-foreground outline-none"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={handleAiAssistContract}
+                                                disabled={isAiAssistingContract}
+                                                className="px-3 py-2 bg-mie-primary hover:bg-mie-primary/90 text-white rounded-xl text-xs font-bold shrink-0 disabled:opacity-50"
+                                            >
+                                                {isAiAssistingContract
+                                                    ? "Generando..."
+                                                    : editingContractId
+                                                      ? "Actualizar con IA"
+                                                      : "Generar Otrosí IA"}
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
 
                                 {contractOrigen === "CARGADO" && (
                                     <div className="p-3.5 bg-[#1C2638] border border-border rounded-2xl space-y-3">
                                         <div className="flex flex-wrap items-center justify-between gap-2">
                                             <label className="text-xs font-bold text-white">
-                                                Sube el contrato hecho o modificado por el cliente:
+                                                {editingContractId
+                                                    ? "Cargar contrato actualizado o editar texto:"
+                                                    : contractTipo === "OTROSI"
+                                                      ? "Cargar Otrosí (PDF/DOCX) o redactar:"
+                                                      : "Sube el contrato hecho o modificado por el cliente:"}
                                             </label>
                                             <label className="px-3 py-1.5 bg-mie-secondary hover:bg-mie-secondary/90 text-white rounded-xl text-xs font-bold cursor-pointer">
                                                 {isUploadingContractFile ? "Subiendo..." : "Seleccionar PDF / DOCX / TXT"}
@@ -1300,15 +1394,13 @@ export default function CotizacionesPage() {
                                                 Archivo listo: {contractFileName}
                                             </p>
                                         )}
-                                        {!contractArchivoUrl && (
-                                            <textarea
-                                                rows={4}
-                                                value={contractCustomText}
-                                                onChange={(e) => setContractCustomText(e.target.value)}
-                                                placeholder="O pega/edita aquí el texto del contrato..."
-                                                className="w-full px-3 py-2 bg-background border border-border rounded-xl text-xs text-foreground outline-none"
-                                            />
-                                        )}
+                                        <textarea
+                                            rows={12}
+                                            value={contractCustomText}
+                                            onChange={(e) => setContractCustomText(e.target.value)}
+                                            placeholder="Pega, edita o carga aquí el texto completo del documento..."
+                                            className="w-full min-h-[260px] resize-y px-3 py-2.5 bg-background border border-border rounded-xl text-xs text-foreground font-mono leading-relaxed outline-none"
+                                        />
                                         <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
                                             <input
                                                 type="checkbox"
