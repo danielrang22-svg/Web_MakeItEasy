@@ -3,13 +3,6 @@
 import { useEffect, useRef, useState, use } from "react";
 import { useRouter } from "next/navigation";
 import { useProyectosStore } from "@/lib/state/proyectosStore";
-import {
-    ensureDirReadPermission,
-    getSavedProjectDirHandle,
-    pickAndSaveProjectDirHandle,
-    readPlanFromDirectoryHandle,
-    supportsDirectoryPicker,
-} from "@/lib/local/planHandleStore";
 import { useTareasStore, Tarea } from "@/lib/state/tareasStore";
 import { EstadoProyecto, Proyecto, AutomationFlow } from "@/lib/types";
 import { formatCurrency } from "@/lib/constants";
@@ -120,81 +113,18 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
         };
         const interval = setInterval(refreshTasks, 15000);
         window.addEventListener("focus", refreshTasks);
-        const handleActualizarPlanAuto = async () => {
-        if (!proyecto) return;
-        if (!supportsDirectoryPicker()) {
-            localPlanInputRef.current?.click();
-            return;
-        }
-        setIsSyncingPlan(true);
-        try {
-            let handle = await getSavedProjectDirHandle(proyecto.id);
-            if (!handle || !(await ensureDirReadPermission(handle, true))) {
-                handle = await pickAndSaveProjectDirHandle(proyecto.id);
-            }
-            if (!handle) {
-                setIsSyncingPlan(false);
-                return;
-            }
-            const markdown = await readPlanFromDirectoryHandle(handle);
-            const res = await fetch(`/api/proyectos/${proyecto.id}/sync-plan`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ markdown }),
-            });
-            const data = await res.json();
-            if (!res.ok || !data.success) {
-                throw new Error(data.error || "No se pudo actualizar el plan");
-            }
-            setToast({
-                message: `Plan actualizado: ${data.phasesSynced} fases, ${data.tasksSynced} tareas${data.githubSynced ? " (CRM + GitHub)" : ""}`,
-                type: "success",
-            });
-            loadTareas(proyecto.id);
-            loadMilestones(proyecto.id);
-        } catch (err: unknown) {
-            if (err instanceof Error && err.name === "AbortError") {
-                setIsSyncingPlan(false);
-                return;
-            }
-            // Chrome/Edge bloquean showDirectoryPicker en carpetas de OneDrive/sistema: usar selector de archivo directo
-            setIsSyncingPlan(false);
-            localPlanInputRef.current?.click();
-            return;
-        } finally {
-            setIsSyncingPlan(false);
-        }
-    };
-
-    return () => {
+        return () => {
             clearInterval(interval);
             window.removeEventListener("focus", refreshTasks);
         };
     }, [id, loadTareas, loadMilestones]);
 
-    // Auto-sync periódico del PLAN_DE_TRABAJO.md cada 5 minutos (carpeta local si está autorizada, o GitHub)
+    // Auto-sync periódico del PLAN_DE_TRABAJO.md desde GitHub cada 5 minutos
     useEffect(() => {
-        if (!proyecto?.id || proyecto.canEdit === false) return;
+        if (!proyecto?.githubRepo || proyecto.canEdit === false) return;
         const runAutoPlanSync = async () => {
             if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
             try {
-                const savedHandle = await getSavedProjectDirHandle(proyecto.id);
-                if (savedHandle && (await ensureDirReadPermission(savedHandle, false))) {
-                    const markdown = await readPlanFromDirectoryHandle(savedHandle);
-                    if (markdown.trim()) {
-                        const res = await fetch(`/api/proyectos/${proyecto.id}/sync-plan`, {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ markdown, silent: true }),
-                        });
-                        if (res.ok) {
-                            loadTareas(proyecto.id);
-                            loadMilestones(proyecto.id);
-                        }
-                        return;
-                    }
-                }
-                if (!proyecto.githubRepo) return;
                 const res = await fetch(`/api/proyectos/${proyecto.id}/sync-plan`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
@@ -206,57 +136,12 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                     loadMilestones(proyecto.id);
                 }
             } catch {
-                // ignore transient errors
+                // ignore transient network errors
             }
         };
+        void runAutoPlanSync();
         const interval = setInterval(() => void runAutoPlanSync(), 5 * 60 * 1000);
-        const handleActualizarPlanAuto = async () => {
-        if (!proyecto) return;
-        if (!supportsDirectoryPicker()) {
-            localPlanInputRef.current?.click();
-            return;
-        }
-        setIsSyncingPlan(true);
-        try {
-            let handle = await getSavedProjectDirHandle(proyecto.id);
-            if (!handle || !(await ensureDirReadPermission(handle, true))) {
-                handle = await pickAndSaveProjectDirHandle(proyecto.id);
-            }
-            if (!handle) {
-                setIsSyncingPlan(false);
-                return;
-            }
-            const markdown = await readPlanFromDirectoryHandle(handle);
-            const res = await fetch(`/api/proyectos/${proyecto.id}/sync-plan`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ markdown }),
-            });
-            const data = await res.json();
-            if (!res.ok || !data.success) {
-                throw new Error(data.error || "No se pudo actualizar el plan");
-            }
-            setToast({
-                message: `Plan actualizado: ${data.phasesSynced} fases, ${data.tasksSynced} tareas${data.githubSynced ? " (CRM + GitHub)" : ""}`,
-                type: "success",
-            });
-            loadTareas(proyecto.id);
-            loadMilestones(proyecto.id);
-        } catch (err: unknown) {
-            if (err instanceof Error && err.name === "AbortError") {
-                setIsSyncingPlan(false);
-                return;
-            }
-            // Chrome/Edge bloquean showDirectoryPicker en carpetas de OneDrive/sistema: usar selector de archivo directo
-            setIsSyncingPlan(false);
-            localPlanInputRef.current?.click();
-            return;
-        } finally {
-            setIsSyncingPlan(false);
-        }
-    };
-
-    return () => clearInterval(interval);
+        return () => clearInterval(interval);
     }, [proyecto?.id, proyecto?.githubRepo, proyecto?.canEdit, loadTareas, loadMilestones]);
 
     const projectGastos = gastos.filter(g => g.proyectoId === id);
@@ -440,7 +325,7 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                 setToast({
                     message: data.initialized
                         ? `Plan _BLUEPRINT/PLAN_DE_TRABAJO.md creado (${data.tasksSynced} tareas)`
-                        : `Sincronizado: ${data.phasesSynced} fases, ${data.tasksSynced} tareas`,
+                        : `Plan actualizado${data.branch ? ` (${data.branch})` : ""}: ${data.phasesSynced} fases, ${data.tasksSynced} tareas`,
                     type: "success",
                 });
                 loadTareas(proyecto.id);
@@ -515,52 +400,6 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                 message: err instanceof Error ? err.message : "Error cargando plan local",
                 type: "error",
             });
-        } finally {
-            setIsSyncingPlan(false);
-        }
-    };
-
-    const handleActualizarPlanAuto = async () => {
-        if (!proyecto) return;
-        if (!supportsDirectoryPicker()) {
-            localPlanInputRef.current?.click();
-            return;
-        }
-        setIsSyncingPlan(true);
-        try {
-            let handle = await getSavedProjectDirHandle(proyecto.id);
-            if (!handle || !(await ensureDirReadPermission(handle, true))) {
-                handle = await pickAndSaveProjectDirHandle(proyecto.id);
-            }
-            if (!handle) {
-                setIsSyncingPlan(false);
-                return;
-            }
-            const markdown = await readPlanFromDirectoryHandle(handle);
-            const res = await fetch(`/api/proyectos/${proyecto.id}/sync-plan`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ markdown }),
-            });
-            const data = await res.json();
-            if (!res.ok || !data.success) {
-                throw new Error(data.error || "No se pudo actualizar el plan");
-            }
-            setToast({
-                message: `Plan actualizado: ${data.phasesSynced} fases, ${data.tasksSynced} tareas${data.githubSynced ? " (CRM + GitHub)" : ""}`,
-                type: "success",
-            });
-            loadTareas(proyecto.id);
-            loadMilestones(proyecto.id);
-        } catch (err: unknown) {
-            if (err instanceof Error && err.name === "AbortError") {
-                setIsSyncingPlan(false);
-                return;
-            }
-            // Chrome/Edge bloquean showDirectoryPicker en carpetas de OneDrive/sistema: usar selector de archivo directo
-            setIsSyncingPlan(false);
-            localPlanInputRef.current?.click();
-            return;
         } finally {
             setIsSyncingPlan(false);
         }
@@ -963,36 +802,30 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                         </button>
                                     </div>
                                     {proyecto.canEdit !== false && (
-                                        <>
-                                            <input
-                                                ref={localPlanInputRef}
-                                                type="file"
-                                                accept=".md,text/markdown"
-                                                className="hidden"
-                                                onChange={(e) => void handleSyncPlanFromLocalFile(e)}
-                                            />
-                                            <button
-                                                type="button"
-                                                onClick={() => localPlanInputRef.current?.click()}
-                                                disabled={isSyncingPlan}
-                                                title="Cargar _BLUEPRINT/PLAN_DE_TRABAJO.md desde tu carpeta local"
-                                                className="bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-500 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors"
-                                            >
-                                                <FolderOpen size={14} />
-                                                <span className="hidden sm:inline">Desde local</span>
-                                            </button>
-                                        </>
+                                        <input
+                                            ref={localPlanInputRef}
+                                            type="file"
+                                            accept=".md,text/markdown"
+                                            className="hidden"
+                                            onChange={(e) => void handleSyncPlanFromLocalFile(e)}
+                                        />
                                     )}
                                     {(proyecto.githubRepo || proyecto.localPath) && proyecto.canEdit !== false && (
                                         <>
                                             <button
                                                 type="button"
-                                                onClick={() => void handleActualizarPlanAuto()}
+                                                onClick={() => {
+                                                    if (proyecto.githubRepo) {
+                                                        void handleSyncPlan(false);
+                                                    } else {
+                                                        localPlanInputRef.current?.click();
+                                                    }
+                                                }}
                                                 disabled={isSyncingPlan}
-                                                title="Leer _BLUEPRINT/PLAN_DE_TRABAJO.md automáticamente de la carpeta del proyecto y actualizar CRM + GitHub"
+                                                title="Actualizar _BLUEPRINT/PLAN_DE_TRABAJO.md automáticamente en el CRM"
                                                 className="bg-mie-blue/10 hover:bg-mie-blue/20 text-mie-blue px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors"
                                             >
-                                                {isSyncingPlan ? <Loader2 size={14} className="animate-spin" /> : <FolderOpen size={14} />}
+                                                {isSyncingPlan ? <Loader2 size={14} className="animate-spin" /> : <Github size={14} />}
                                                 <span className="hidden sm:inline">{isSyncingPlan ? "Actualizando..." : "Actualizar Plan"}</span>
                                             </button>
                                             {proyecto.githubRepo && missingPlanInGithub && (
@@ -1124,53 +957,7 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                             {equipo
                                 .filter((u) => {
                                     const email = u.email.toLowerCase();
-                                    const handleActualizarPlanAuto = async () => {
-        if (!proyecto) return;
-        if (!supportsDirectoryPicker()) {
-            localPlanInputRef.current?.click();
-            return;
-        }
-        setIsSyncingPlan(true);
-        try {
-            let handle = await getSavedProjectDirHandle(proyecto.id);
-            if (!handle || !(await ensureDirReadPermission(handle, true))) {
-                handle = await pickAndSaveProjectDirHandle(proyecto.id);
-            }
-            if (!handle) {
-                setIsSyncingPlan(false);
-                return;
-            }
-            const markdown = await readPlanFromDirectoryHandle(handle);
-            const res = await fetch(`/api/proyectos/${proyecto.id}/sync-plan`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ markdown }),
-            });
-            const data = await res.json();
-            if (!res.ok || !data.success) {
-                throw new Error(data.error || "No se pudo actualizar el plan");
-            }
-            setToast({
-                message: `Plan actualizado: ${data.phasesSynced} fases, ${data.tasksSynced} tareas${data.githubSynced ? " (CRM + GitHub)" : ""}`,
-                type: "success",
-            });
-            loadTareas(proyecto.id);
-            loadMilestones(proyecto.id);
-        } catch (err: unknown) {
-            if (err instanceof Error && err.name === "AbortError") {
-                setIsSyncingPlan(false);
-                return;
-            }
-            // Chrome/Edge bloquean showDirectoryPicker en carpetas de OneDrive/sistema: usar selector de archivo directo
-            setIsSyncingPlan(false);
-            localPlanInputRef.current?.click();
-            return;
-        } finally {
-            setIsSyncingPlan(false);
-        }
-    };
-
-    return (
+                                    return (
                                         email === "daniel.makeiteasy@gmail.com" ||
                                         email === "cristian.makeiteasy@gmail.com" ||
                                         u.rol === "desarrollador" ||
@@ -1183,53 +970,7 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                     .map((s) => s.trim().toLowerCase())
                                     .filter(Boolean);
                                 const selected = currentEmails.includes(u.email.toLowerCase());
-                                const handleActualizarPlanAuto = async () => {
-        if (!proyecto) return;
-        if (!supportsDirectoryPicker()) {
-            localPlanInputRef.current?.click();
-            return;
-        }
-        setIsSyncingPlan(true);
-        try {
-            let handle = await getSavedProjectDirHandle(proyecto.id);
-            if (!handle || !(await ensureDirReadPermission(handle, true))) {
-                handle = await pickAndSaveProjectDirHandle(proyecto.id);
-            }
-            if (!handle) {
-                setIsSyncingPlan(false);
-                return;
-            }
-            const markdown = await readPlanFromDirectoryHandle(handle);
-            const res = await fetch(`/api/proyectos/${proyecto.id}/sync-plan`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ markdown }),
-            });
-            const data = await res.json();
-            if (!res.ok || !data.success) {
-                throw new Error(data.error || "No se pudo actualizar el plan");
-            }
-            setToast({
-                message: `Plan actualizado: ${data.phasesSynced} fases, ${data.tasksSynced} tareas${data.githubSynced ? " (CRM + GitHub)" : ""}`,
-                type: "success",
-            });
-            loadTareas(proyecto.id);
-            loadMilestones(proyecto.id);
-        } catch (err: unknown) {
-            if (err instanceof Error && err.name === "AbortError") {
-                setIsSyncingPlan(false);
-                return;
-            }
-            // Chrome/Edge bloquean showDirectoryPicker en carpetas de OneDrive/sistema: usar selector de archivo directo
-            setIsSyncingPlan(false);
-            localPlanInputRef.current?.click();
-            return;
-        } finally {
-            setIsSyncingPlan(false);
-        }
-    };
-
-    return (
+                                return (
                                     <button
                                         key={u.id}
                                         type="button"

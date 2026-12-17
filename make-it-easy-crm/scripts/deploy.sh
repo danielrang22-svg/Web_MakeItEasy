@@ -87,6 +87,7 @@ mkdir -p "$APP/.next/standalone/public"
 cp -r "$APP/public/." "$APP/.next/standalone/public/"
 
 echo "[deploy] Reload pm2"
-pm2 restart "$APP/ecosystem.config.js" --update-env || pm2 reload "$APP/ecosystem.config.js" --update-env
+pm2 restart "$APP/ecosystem.config.js" --update-env || pm2 start "$APP/ecosystem.config.js" --update-env
+pm2 save --force || true
 
 echo "[deploy] COMPLETADO $(date -Iseconds)"

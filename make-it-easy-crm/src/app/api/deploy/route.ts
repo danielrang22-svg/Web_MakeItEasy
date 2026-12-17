@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { exec } from "child_process";
-import { promisify } from "util";
+import { spawn } from "child_process";
 import crypto from "crypto";
-
-const execAsync = promisify(exec);
 
 const DEPLOY_SECRET = process.env.DEPLOY_WEBHOOK_SECRET || "";
 const APP_DIR =
@@ -40,29 +37,25 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.log("[Deploy] ✅ Solicitud autorizada — iniciando deploy...");
-
-    // Script de deploy — sin git pull (el código ya está en disco por rsync)
-    // deploy.sh resuelve node, instala, migra, compila y recarga pm2.
-    const deployScript = [
-      `cd "${APP_DIR}"`,
-      `bash "${APP_DIR}/scripts/deploy.sh" >> /var/log/mie-crm-deploy.log 2>&1`,
-    ].join(" && ");
-
-    // Responder inmediatamente y ejecutar en background
-    execAsync(`bash -c ${JSON.stringify(deployScript)}`)
-      .then(({ stdout, stderr }) => {
-        console.log("[Deploy] ✅ Resultado:");
-        console.log(stdout?.slice(-2000));
-        if (stderr) console.error("[Deploy] stderr:", stderr?.slice(-500));
-      })
-      .catch((err) => {
-        console.error("[Deploy] ❌ Error:", err.message?.slice(-500));
+    // Ejecutar deploy.sh en una sesión independiente (setsid + detached) para que
+    // un reinicio de PM2 sobre mie-crm jamás mate `next build` a mitad de compilación.
+    const deployCmd = `cd "${APP_DIR}" && nohup bash "${APP_DIR}/scripts/deploy.sh" >> /var/log/mie-crm-deploy.log 2>&1 < /dev/null &`;
+    const child = spawn("setsid", ["bash", "-c", deployCmd], {
+      detached: true,
+      stdio: "ignore",
+    });
+    child.on("error", () => {
+      const fallback = spawn("bash", ["-c", deployCmd], {
+        detached: true,
+        stdio: "ignore",
       });
+      fallback.unref();
+    });
+    child.unref();
 
     return NextResponse.json({
       success: true,
-      message: "Deploy iniciado en background",
+      message: "Deploy iniciado en sesión desacoplada",
       timestamp: new Date().toISOString(),
     });
   } catch (error) {
@@ -71,7 +64,6 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// GET — health check del endpoint
 export async function GET() {
   return NextResponse.json({
     status: "ok",

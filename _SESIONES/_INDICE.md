@@ -4,6 +4,7 @@
 
 | Fecha | Archivo | Tema | Resultado |
 |---|---|---|---|
+| 2026-12-17 15:00 | 2026-12-17_1500_fix-502-y-plan-ramas.md | Fix 502 VPS (deploy desacoplado) y sync automático de rama activa de PLAN_DE_TRABAJO (Carnes MG 56%) | Desplegado y verificado en navegador |
 | 2026-12-17 13:52 | 2026-12-17_1352_finanzas-unificadas-y-proyectos.md | Finanzas unificadas con categorías, limpieza Flujos/n8n y botones Otrosí | Desplegado en producción |
 | 2026-12-17 13:41 | 2026-12-17_1341_otrosi-y-export-pdf.md | Otrosí dentro de Actualizar Contrato y selector Cotización/Contrato en Exportar PDF | Desplegado en producción |
 | 2026-12-17 13:26 | 2026-12-17_1326_contactos-sync-leads.md | Sincronización de Leads a Contactos y normalización de `tags` | Fix + 91/91 tests; PR en `bugfix/contactos-sync-leads` |

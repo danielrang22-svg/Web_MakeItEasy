@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma";
 import {
   commitPlanToGithub,
   exportProjectPlanToGithub,
-  fetchPlanFromGithub,
+  fetchPlanWithBranchFromGithub,
   parsePlanMarkdown,
   syncPlanToDb,
 } from "@/lib/github/syncService";
@@ -109,8 +109,14 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     }
 
     let markdown: string;
+    let resolvedBranch: string | undefined;
     try {
-      markdown = await fetchPlanFromGithub(project.githubRepo, typeof body.branch === "string" ? body.branch : undefined);
+      const fetched = await fetchPlanWithBranchFromGithub(
+        project.githubRepo,
+        typeof body.branch === "string" ? body.branch : undefined
+      );
+      markdown = fetched.markdown;
+      resolvedBranch = fetched.branch;
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "No se encontró _BLUEPRINT/PLAN_DE_TRABAJO.md";
       if (msg.includes("No se pudo encontrar el plan de trabajo")) {
@@ -134,7 +140,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     }
 
     const result = await syncPlanToDb(project.id, phases);
-    return NextResponse.json(result);
+    return NextResponse.json({ ...result, branch: resolvedBranch });
   } catch (error: unknown) {
     console.error("Error en POST /api/proyectos/[id]/sync-plan:", error);
     const msg = error instanceof Error ? error.message : "Error interno del servidor al sincronizar";
