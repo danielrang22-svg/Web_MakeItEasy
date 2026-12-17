@@ -8,12 +8,12 @@ import {
   extractDriveFolderId,
 } from "../googleDrive";
 
-test("usa el parent folder ID esperado y las 8 subcarpetas estándar", () => {
+test("usa el parent folder ID esperado y las 9 subcarpetas estándar", () => {
   assert.equal(DEFAULT_DRIVE_PARENT_FOLDER_ID, "1EVgQQhWkD2lTA5IZBjmTWNaGAWXvUzYP");
-  for (const required of ["Brief", "Contrato", "Cotizacion", "Imagenes de Referencia"] as const) {
+  for (const required of ["Brief", "Contrato", "Cotizacion", "Disenos", "Imagenes de Referencia"] as const) {
     assert.ok(PROJECT_DRIVE_SUBFOLDERS.includes(required));
   }
-  assert.equal(PROJECT_DRIVE_SUBFOLDERS.length, 8);
+  assert.equal(PROJECT_DRIVE_SUBFOLDERS.length, 9);
 });
 
 test("extractDriveFolderId extrae IDs desde URLs o IDs directos", () => {
@@ -55,7 +55,7 @@ test("createProjectDriveStructure crea carpeta raíz y subcarpetas vía Drive AP
 
     assert.equal(result.folderId, "root_folder_1");
     assert.equal(result.folderUrl, "https://drive.google.com/drive/folders/root_folder_1");
-    assert.equal(result.subfolders.length, 8);
+    assert.equal(result.subfolders.length, 9);
     assert.deepEqual(calls[0], {
       name: "PROY-01 - Demo",
       mimeType: "application/vnd.google-apps.folder",
