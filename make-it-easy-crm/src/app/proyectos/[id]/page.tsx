@@ -101,6 +101,21 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
             .catch(() => {});
     }, [id, loadProyectos, loadOrdenes, loadCotizaciones, loadTareas, loadMilestones, fetchGastos]);
 
+    // Auto-polling cada 15s y al recuperar foco para reflejar cambios de GitHub/webhook en vivo
+    useEffect(() => {
+        const refreshTasks = () => {
+            if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+            loadTareas(id);
+            loadMilestones(id);
+        };
+        const interval = setInterval(refreshTasks, 15000);
+        window.addEventListener("focus", refreshTasks);
+        return () => {
+            clearInterval(interval);
+            window.removeEventListener("focus", refreshTasks);
+        };
+    }, [id, loadTareas, loadMilestones]);
+
     const projectGastos = gastos.filter(g => g.proyectoId === id);
     const totalCostos = projectGastos.reduce((sum, g) => sum + g.monto, 0);
 

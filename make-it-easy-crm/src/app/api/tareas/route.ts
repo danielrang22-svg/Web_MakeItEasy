@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { verifyAuthRole } from '@/lib/auth';
+import { exportProjectPlanToGithub } from '@/lib/github/syncService';
 
 // GET /api/tareas?proyectoId=xxx
 export async function GET(request: NextRequest) {
@@ -92,6 +93,12 @@ export async function POST(request: NextRequest) {
         milestone: { select: { id: true, nombre: true } },
       },
     });
+
+    if (tarea.proyectoId) {
+      void exportProjectPlanToGithub(tarea.proyectoId).catch((err) =>
+        console.error('Auto-sync CRM->GitHub error (POST):', err)
+      );
+    }
 
     return NextResponse.json(tarea, { status: 201 });
   } catch (error) {

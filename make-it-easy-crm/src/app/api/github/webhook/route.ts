@@ -155,7 +155,17 @@ export async function POST(request: NextRequest) {
         where: { githubRepo: repoFullName }
       });
 
-      if (project && payload.commits.length > 0) {
+      const isCrmAutoSyncCommit =
+        payload.commits.length > 0 &&
+        payload.commits.every((c: any) => {
+          const msg = String(c.message || "");
+          return (
+            msg.startsWith("sync(plan): Actualización automática desde Make It Easy CRM") ||
+            msg.startsWith("chore(sync): actualiza")
+          );
+        });
+
+      if (project && payload.commits.length > 0 && !isCrmAutoSyncCommit) {
         const pusherName = payload.pusher?.name || payload.sender?.login || "Desarrollador";
         const pusherEmail = payload.pusher?.email || `${pusherName}@github.com`;
         const branchLabel = (ref || "").replace("refs/heads/", "") || defaultBranch || "main";
@@ -185,7 +195,7 @@ export async function POST(request: NextRequest) {
           c.modified?.some((f: string) => f.includes("PLAN_DE_TRABAJO.md"))
         );
         
-        if (hasPlanUpdate && project && project.githubRepo) {
+        if (hasPlanUpdate && project && project.githubRepo && !isCrmAutoSyncCommit) {
             console.log(`[GitHub Webhook] Push detectado con actualización de plan de trabajo en ${repoFullName}. Sincronizando...`);
             const { fetchPlanFromGithub, parsePlanMarkdown, syncPlanToDb } = await import("@/lib/github/syncService");
             

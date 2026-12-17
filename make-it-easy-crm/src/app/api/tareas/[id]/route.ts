@@ -59,7 +59,13 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ id
 
   try {
     const { id } = await props.params;
+    const existing = await prisma.tarea.findUnique({ where: { id }, select: { proyectoId: true } });
     await prisma.tarea.delete({ where: { id } });
+    if (existing?.proyectoId) {
+      void exportProjectPlanToGithub(existing.proyectoId).catch((err) =>
+        console.error('Auto-sync CRM->GitHub error (DELETE):', err)
+      );
+    }
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('DELETE /api/tareas/[id] error:', error);
