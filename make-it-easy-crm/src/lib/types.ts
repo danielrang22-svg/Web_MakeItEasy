@@ -250,7 +250,7 @@ export interface Contrato {
   id: string;
   cotizacionId: string;
   proyectoId: string | null;
-  tipo?: "CONTRATO_Y_NDA" | "CONTRATO" | "NDA";
+  tipo?: "CONTRATO_Y_NDA" | "CONTRATO" | "NDA" | "OTROSI";
   entidadFirmante?: "VIBRAND" | "MAKE_IT_EASY";
   origen?: "AUTOMATICO" | "CARGADO" | "AJUSTADO";
   version?: number;

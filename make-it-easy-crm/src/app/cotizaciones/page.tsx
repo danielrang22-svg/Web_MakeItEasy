@@ -77,7 +77,18 @@ export default function CotizacionesPage() {
     const [filterContacto, setFilterContacto] = useState("");
     const [filterEstado, setFilterEstado] = useState("");
     const [activeTab, setActiveTab] = useState<"todas" | "activas" | "aprobadas" | "ganadas" | "cerradas">("todas");
-    const [contratosList, setContratosList] = useState<Array<{ id: string; cotizacionId: string; estado: string }>>([]);
+    const [contratosList, setContratosList] = useState<Array<{
+        id: string;
+        cotizacionId: string;
+        estado: string;
+        tipo?: string;
+        entidadFirmante?: string;
+        origen?: string;
+        version?: number;
+        archivoUrl?: string | null;
+        condicionesPago?: string | null;
+        contenidoPlantilla?: string;
+    }>>([]);
     const [quickStateMenu, setQuickStateMenu] = useState<string | null>(null); // cotizacion id with open menu
     const quickStateRef = useRef<HTMLDivElement>(null);
     const [userRole, setUserRole] = useState<string>("");
@@ -103,6 +114,7 @@ export default function CotizacionesPage() {
 
     // Contract generation state
     const [contractModalCot, setContractModalCot] = useState<Cotizacion | null>(null);
+    const [editingContractId, setEditingContractId] = useState<string | null>(null);
     const [contractTipo, setContractTipo] = useState<TipoDocumentoLegal>("CONTRATO_Y_NDA");
     const [contractEntidad, setContractEntidad] = useState<EntidadFirmante>("VIBRAND");
     const [contractOrigen, setContractOrigen] = useState<"AUTOMATICO" | "CARGADO">("AUTOMATICO");
@@ -117,17 +129,36 @@ export default function CotizacionesPage() {
     const [isGeneratingContract, setIsGeneratingContract] = useState(false);
     const [copiedContract, setCopiedContract] = useState(false);
 
-    function openGenerateContract(cot: Cotizacion) {
+    function openGenerateContract(cot: Cotizacion, mode: "create" | "update" | "otrosi" = "create") {
+        const pending = contratosList.find((c) => c.cotizacionId === cot.id && c.estado === "PENDIENTE");
         setContractModalCot(cot);
-        setContractTipo("CONTRATO_Y_NDA");
-        setContractEntidad("VIBRAND");
-        setContractOrigen("AUTOMATICO");
-        setContractArchivoUrl(null);
-        setContractCustomText("");
-        setContractFileName("");
-        setContractYaFirmado(false);
-        setContractTrm(cot.moneda === "USD" ? "4000" : "1");
-        setContractPago("50% de anticipo para iniciar el desarrollo y 50% contra entrega final y puesta en marcha.");
+        if (mode === "update" && pending) {
+            setEditingContractId(pending.id);
+            setContractTipo((pending.tipo as TipoDocumentoLegal) || "CONTRATO_Y_NDA");
+            setContractEntidad((pending.entidadFirmante as EntidadFirmante) || "VIBRAND");
+            setContractOrigen("CARGADO");
+            setContractArchivoUrl(pending.archivoUrl || null);
+            setContractCustomText(pending.contenidoPlantilla || "");
+            setContractFileName(pending.archivoUrl ? "PDF actual adjunto" : "");
+            setContractYaFirmado(false);
+            setContractTrm(cot.moneda === "USD" ? "4000" : "1");
+            setContractPago(pending.condicionesPago || "50% de anticipo para iniciar el desarrollo y 50% contra entrega final y puesta en marcha.");
+        } else {
+            setEditingContractId(null);
+            setContractTipo(mode === "otrosi" ? "OTROSI" : "CONTRATO_Y_NDA");
+            setContractEntidad("VIBRAND");
+            setContractOrigen("AUTOMATICO");
+            setContractArchivoUrl(null);
+            setContractCustomText("");
+            setContractFileName("");
+            setContractYaFirmado(false);
+            setContractTrm(cot.moneda === "USD" ? "4000" : "1");
+            setContractPago(
+                mode === "otrosi"
+                    ? "Modificación / adición al contrato principal:"
+                    : "50% de anticipo para iniciar el desarrollo y 50% contra entrega final y puesta en marcha."
+            );
+        }
         setGeneratedContractUrl(null);
         setCopiedContract(false);
     }
@@ -258,34 +289,57 @@ export default function CotizacionesPage() {
         if (!contractModalCot) return;
         setIsGeneratingContract(true);
         try {
-            const res = await fetch("/api/contratos", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    cotizacionId: contractModalCot.id,
-                    trmAplicada: parseFloat(contractTrm) || 1.0,
-                    condicionesPago: contractPago,
-                    tipo: contractTipo,
-                    entidadFirmante: contractEntidad,
-                    origen: contractOrigen,
-                    archivoUrl: contractArchivoUrl,
-                    customContenido: contractCustomText,
-                    yaFirmado: contractOrigen === "CARGADO" ? contractYaFirmado : false,
-                }),
-            });
+            const isUpdate = Boolean(editingContractId);
+            const res = await fetch(
+                isUpdate ? `/api/contratos/${editingContractId}/actualizar` : "/api/contratos",
+                {
+                    method: isUpdate ? "PUT" : "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(
+                        isUpdate
+                            ? {
+                                  contenidoPlantilla: contractCustomText,
+                                  archivoUrl: contractArchivoUrl,
+                                  condicionesPago: contractPago,
+                              }
+                            : {
+                                  cotizacionId: contractModalCot.id,
+                                  trmAplicada: parseFloat(contractTrm) || 1.0,
+                                  condicionesPago: contractPago,
+                                  tipo: contractTipo,
+                                  entidadFirmante: contractEntidad,
+                                  origen: contractOrigen,
+                                  archivoUrl: contractArchivoUrl,
+                                  customContenido: contractCustomText,
+                                  yaFirmado: contractOrigen === "CARGADO" ? contractYaFirmado : false,
+                              }
+                    ),
+                }
+            );
 
             if (res.ok) {
                 const contrato = await res.json();
-                setContratosList((prev) => [contrato, ...prev]);
+                setContratosList((prev) =>
+                    isUpdate
+                        ? prev.map((c) => (c.id === contrato.id ? contrato : c))
+                        : [contrato, ...prev]
+                );
                 const publicLink = `${window.location.origin}/contrato/${contrato.id}`;
                 setGeneratedContractUrl(publicLink);
-                if (contractTipo !== "NDA") {
+                if (!isUpdate && contractTipo !== "NDA" && contractTipo !== "OTROSI") {
                     await updateCotizacion(contractModalCot.id, { estado: EstadoCotizacion.APROBADA_CLIENTE });
                 }
-                setToast({ message: "Documento legal generado con éxito", type: "success" });
+                setToast({
+                    message: isUpdate
+                        ? `Contrato actualizado (v${contrato.version || 2})`
+                        : contractTipo === "OTROSI"
+                          ? "Otrosí generado con éxito"
+                          : "Documento legal generado con éxito",
+                    type: "success",
+                });
             } else {
                 const err = await res.json().catch(() => ({}));
-                setToast({ message: err.error || "Error al generar contrato", type: "error" });
+                setToast({ message: err.error || "Error al procesar contrato", type: "error" });
             }
         } catch (error) {
             console.error(error);
@@ -760,12 +814,38 @@ export default function CotizacionesPage() {
                                 <button onClick={() => handleExportPDF(cot)} className="px-2 py-1 text-xs text-mie-secondary hover:bg-mie-secondary/10 rounded-lg flex items-center gap-1">
                                     <Download size={12} /> Exportar PDF
                                 </button>
-                                <button 
-                                    onClick={() => openGenerateContract(cot)} 
-                                    className="px-2 py-1 text-xs text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/10 rounded-lg flex items-center gap-1 font-semibold"
-                                >
-                                    <FileText size={12} /> Generar Contrato
-                                </button>
+                                {(() => {
+                                    const hasPending = contratosList.some(c => c.cotizacionId === cot.id && c.estado === "PENDIENTE");
+                                    const hasSigned = contratosList.some(c => c.cotizacionId === cot.id && c.estado === "FIRMADO");
+                                    if (hasPending) {
+                                        return (
+                                            <button
+                                                onClick={() => openGenerateContract(cot, "update")}
+                                                className="px-2 py-1 text-xs text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/10 rounded-lg flex items-center gap-1 font-semibold"
+                                            >
+                                                <FileText size={12} /> Actualizar Contrato
+                                            </button>
+                                        );
+                                    }
+                                    if (hasSigned) {
+                                        return (
+                                            <button
+                                                onClick={() => openGenerateContract(cot, "otrosi")}
+                                                className="px-2 py-1 text-xs text-sky-500 hover:bg-sky-500/10 rounded-lg flex items-center gap-1 font-semibold"
+                                            >
+                                                <FileText size={12} /> Crear Otrosí
+                                            </button>
+                                        );
+                                    }
+                                    return (
+                                        <button
+                                            onClick={() => openGenerateContract(cot, "create")}
+                                            className="px-2 py-1 text-xs text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/10 rounded-lg flex items-center gap-1 font-semibold"
+                                        >
+                                            <FileText size={12} /> Generar Contrato
+                                        </button>
+                                    );
+                                })()}
                                 <button onClick={() => openEdit(cot)} className="px-2 py-1 text-xs text-muted-foreground hover:bg-muted rounded-lg flex items-center gap-1">
                                     <Pencil size={12} /> Editar
                                 </button>
@@ -1153,8 +1233,18 @@ export default function CotizacionesPage() {
                 )}
             </Modal>
 
-            {/* Generar Contrato Modal */}
-            <Modal isOpen={!!contractModalCot} onClose={() => !isGeneratingContract && setContractModalCot(null)} title="📄 Generar Contrato y Condiciones de Pago">
+            {/* Generar / Actualizar Contrato / Otrosí Modal */}
+            <Modal
+                isOpen={!!contractModalCot}
+                onClose={() => !isGeneratingContract && setContractModalCot(null)}
+                title={
+                    editingContractId
+                        ? "✏️ Actualizar Contrato Existente"
+                        : contractTipo === "OTROSI"
+                          ? "📑 Crear Otrosí al Contrato"
+                          : "📄 Generar Contrato y Condiciones de Pago"
+                }
+            >
                 {contractModalCot && (
                     <form onSubmit={handleGenerateContractSubmit} className="space-y-4 text-sm text-white">
                         {!generatedContractUrl ? (
@@ -1256,6 +1346,7 @@ export default function CotizacionesPage() {
                                         <option value="CONTRATO_Y_NDA">Contrato + Acuerdo de Confidencialidad (NDA) en un link</option>
                                         <option value="CONTRATO">Solo Contrato de Servicios</option>
                                         <option value="NDA">Solo Acuerdo de Confidencialidad (NDA)</option>
+                                        <option value="OTROSI">Otrosí Modificatorio / Adicional</option>
                                     </select>
                                 </div>
 
