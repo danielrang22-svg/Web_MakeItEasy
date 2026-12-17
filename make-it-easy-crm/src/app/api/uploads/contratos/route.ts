@@ -51,15 +51,30 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // PDF: save to uploads/contratos and return safe URL
+    // PDF: save to uploads/contratos and extract verbatim text
     const uploadsDir = path.join(process.cwd(), "uploads", "contratos");
     await fs.mkdir(uploadsDir, { recursive: true });
     const safeName = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}.pdf`;
     await fs.writeFile(path.join(uploadsDir, safeName), buffer);
 
+    let extractedText = "";
+    try {
+      const pdfParseModule = require("pdf-parse");
+      if (typeof pdfParseModule === "function") {
+        const pdfData = await pdfParseModule(buffer);
+        extractedText = (pdfData.text || "").trim();
+      } else if (pdfParseModule && typeof pdfParseModule.PDFParse === "function") {
+        const parser = new pdfParseModule.PDFParse({ data: buffer });
+        const res = await parser.getText();
+        extractedText = (res.text || "").trim();
+      }
+    } catch (pdfErr) {
+      console.warn("No se pudo extraer texto del PDF de contrato:", pdfErr);
+    }
+
     return NextResponse.json({
       archivoUrl: `/api/uploads/contratos/${safeName}`,
-      extractedText: null,
+      extractedText: extractedText || null,
       fileName: file.name,
     });
   } catch (error) {

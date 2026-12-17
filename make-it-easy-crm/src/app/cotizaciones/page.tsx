@@ -28,6 +28,11 @@ const ESTADO_STYLES: Record<EstadoCotizacion, { bg: string; text: string; dot: s
     [EstadoCotizacion.APROBADA_TECNICAMENTE]: { bg: "bg-teal-100 dark:bg-teal-900/30", text: "text-teal-600", dot: "#14b8a6", icon: <CheckCircle size={12} />, label: "Aprobada Tec." },
     [EstadoCotizacion.ENVIADA_CLIENTE]:  { bg: "bg-blue-100 dark:bg-blue-900/30", text: "text-mie-primary", dot: "#3b82f6", icon: <Send size={12} />, label: "Enviada" },
     [EstadoCotizacion.APROBADA_CLIENTE]: { bg: "bg-green-100 dark:bg-green-900/30", text: "text-green-600", dot: "#22c55e", icon: <CheckCircle size={12} />, label: "Aprobada Cliente" },
+    [EstadoCotizacion.ACEPTADO]: { bg: "bg-teal-100 dark:bg-teal-900/30", text: "text-teal-600", dot: "#14b8a6", icon: <CheckCircle size={12} />, label: "Aceptado" },
+    [EstadoCotizacion.EN_DESARROLLO]: { bg: "bg-indigo-100 dark:bg-indigo-900/30", text: "text-indigo-600", dot: "#6366f1", icon: <Clock size={12} />, label: "En Desarrollo" },
+    [EstadoCotizacion.EN_REVISION]: { bg: "bg-pink-100 dark:bg-pink-900/30", text: "text-pink-600", dot: "#ec4899", icon: <Eye size={12} />, label: "En Revisión" },
+    [EstadoCotizacion.GANADO]: { bg: "bg-green-100 dark:bg-green-900/30", text: "text-green-600", dot: "#22c55e", icon: <CheckCircle size={12} />, label: "Ganado" },
+    [EstadoCotizacion.COMPLETADO]: { bg: "bg-slate-100 dark:bg-slate-800", text: "text-slate-600 dark:text-slate-400", dot: "#64748b", icon: <CheckCircle size={12} />, label: "Completado" },
     [EstadoCotizacion.RECHAZADA_CLIENTE]:{ bg: "bg-red-100 dark:bg-red-900/30", text: "text-red-500", dot: "#ef4444", icon: <XCircleIcon size={12} />, label: "Rechazada Cliente" },
 };
 
