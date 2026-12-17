@@ -16,6 +16,12 @@ command -v node >/dev/null 2>&1 || { echo "[deploy] ERROR: node no está en PATH
 
 APP=/var/www/apps/mie-crm
 SRC=/var/www/html/makeiteasy/make-it-easy-crm
+LOCK_FILE=/tmp/mie-crm-deploy.lock
+
+exec 9>"$LOCK_FILE"
+if command -v flock >/dev/null 2>&1; then
+  flock 9
+fi
 
 cd "$APP"
 
@@ -72,12 +78,14 @@ env -i \
   npm run build
 
 echo "[deploy] Preparando standalone"
+rm -rf "$APP/.next/standalone/.next/static.new"
+cp -r "$APP/.next/static" "$APP/.next/standalone/.next/static.new"
 rm -rf "$APP/.next/standalone/.next/static"
-cp -r "$APP/.next/static" "$APP/.next/standalone/.next/"
+mv "$APP/.next/standalone/.next/static.new" "$APP/.next/standalone/.next/static"
 mkdir -p "$APP/.next/standalone/public"
 cp -r "$APP/public/." "$APP/.next/standalone/public/"
 
 echo "[deploy] Reload pm2"
-pm2 reload "$APP/ecosystem.config.js" --update-env || pm2 restart "$APP/ecosystem.config.js" --update-env
+pm2 restart "$APP/ecosystem.config.js" --update-env || pm2 reload "$APP/ecosystem.config.js" --update-env
 
 echo "[deploy] COMPLETADO $(date -Iseconds)"
