@@ -3,6 +3,7 @@ import { verifyAuthRole } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import {
   commitPlanToGithub,
+  exportProjectPlanToGithub,
   fetchPlanFromGithub,
   parsePlanMarkdown,
   syncPlanToDb,
@@ -22,7 +23,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
       return NextResponse.json({ error: "Solo tienes permiso de lectura en este proyecto." }, { status: 403 });
     }
     const body = await request.json().catch(() => ({}));
-    const mode = body.mode === "init" ? "init" : "sync";
+    const mode = body.mode === "init" ? "init" : body.mode === "push" ? "push" : "sync";
 
     const project = await prisma.proyecto.findUnique({
       where: { id },
@@ -56,6 +57,18 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
 
     if (!project.githubRepo) {
       return NextResponse.json({ error: "Este proyecto no tiene un repositorio de GitHub vinculado" }, { status: 400 });
+    }
+
+    if (mode === "push") {
+      await exportProjectPlanToGithub(project.id);
+      await recordProjectEvent({
+        proyectoId: project.id,
+        autorNombre: auth.nombre,
+        autorEmail: auth.email,
+        entrada: "_BLUEPRINT/PLAN_DE_TRABAJO.md actualizado en GitHub desde el CRM.",
+        webhookEvent: "proyecto.plan_updated_github",
+      });
+      return NextResponse.json({ success: true, updated: true });
     }
 
     if (mode === "init") {
