@@ -30,6 +30,7 @@ import DocumentosPanel from "@/components/proyectos/DocumentosPanel";
 import ReportesClientePanel from "@/components/proyectos/ReportesClientePanel";
 import LinearPlanView from "@/components/proyectos/LinearPlanView";
 import { useGastosStore } from "@/lib/state/gastosStore";
+import { readLocalBlueprintViaBridge } from "@/lib/local/localBridgeClient";
 
 const ESTADO_PROYECTO_STYLES: Record<EstadoProyecto, { bg: string; text: string; label: string }> = {
     [EstadoProyecto.DIAGNOSTICO]: { bg: "bg-blue-100 dark:bg-blue-900/30", text: "text-blue-600 dark:text-blue-400", label: "DIAGNÓSTICO" },
@@ -119,16 +120,30 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
         };
     }, [id, loadTareas, loadMilestones]);
 
-    // Auto-sync periódico del PLAN_DE_TRABAJO.md desde GitHub cada 5 minutos
+    // Auto-sync periódico del _BLUEPRINT/PLAN_DE_TRABAJO.md desde carpeta local (puente) o GitHub cada 5 minutos
     useEffect(() => {
-        if (!proyecto?.githubRepo || proyecto.canEdit === false) return;
+        if ((!proyecto?.localPath && !proyecto?.githubRepo) || proyecto.canEdit === false) return;
         const runAutoPlanSync = async () => {
             if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
             try {
+                const localPlan = await readLocalBlueprintViaBridge({
+                    localPath: proyecto.localPath,
+                    githubRepo: proyecto.githubRepo,
+                    projectTitle: proyecto.titulo,
+                });
+                const payload = localPlan
+                    ? {
+                          markdown: localPlan.markdown,
+                          branch: localPlan.branch,
+                          localPath: localPlan.localPath,
+                          silent: true,
+                      }
+                    : { mode: "sync", silent: true };
+
                 const res = await fetch(`/api/proyectos/${proyecto.id}/sync-plan`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ mode: "sync", silent: true }),
+                    body: JSON.stringify(payload),
                 });
                 if (res.ok) {
                     setLastPlanAutoSync(new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" }));
@@ -142,7 +157,7 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
         void runAutoPlanSync();
         const interval = setInterval(() => void runAutoPlanSync(), 5 * 60 * 1000);
         return () => clearInterval(interval);
-    }, [proyecto?.id, proyecto?.githubRepo, proyecto?.canEdit, loadTareas, loadMilestones]);
+    }, [proyecto?.id, proyecto?.localPath, proyecto?.githubRepo, proyecto?.titulo, proyecto?.canEdit, loadTareas, loadMilestones]);
 
     const projectGastos = gastos.filter(g => g.proyectoId === id);
     const totalCostos = projectGastos.reduce((sum, g) => sum + g.monto, 0);
@@ -311,21 +326,43 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
     };
 
     const handleSyncPlan = async (initIfMissing = false) => {
-        if (!proyecto?.githubRepo) return;
+        if (!proyecto?.localPath && !proyecto?.githubRepo) return;
         setIsSyncingPlan(true);
         try {
+            let payload: Record<string, unknown> = { mode: initIfMissing ? "init" : "sync" };
+
+            if (!initIfMissing) {
+                const localPlan = await readLocalBlueprintViaBridge({
+                    localPath: proyecto.localPath,
+                    githubRepo: proyecto.githubRepo,
+                    projectTitle: proyecto.titulo,
+                });
+                if (localPlan) {
+                    payload = {
+                        markdown: localPlan.markdown,
+                        branch: localPlan.branch,
+                        localPath: localPlan.localPath,
+                    };
+                }
+            }
+
             const res = await fetch(`/api/proyectos/${proyecto.id}/sync-plan`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ mode: initIfMissing ? "init" : "sync" }),
+                body: JSON.stringify(payload),
             });
             const data = await res.json();
             if (res.ok && data.success) {
                 setMissingPlanInGithub(false);
+                setLastPlanAutoSync(new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" }));
+                if (data.localPath && data.localPath !== proyecto.localPath) {
+                    setProyecto((prev) => (prev ? { ...prev, localPath: data.localPath } : prev));
+                }
+                const sourceLabel = data.source === "local" ? "carpeta local → CRM y GitHub" : "GitHub";
                 setToast({
                     message: data.initialized
                         ? `Plan _BLUEPRINT/PLAN_DE_TRABAJO.md creado (${data.tasksSynced} tareas)`
-                        : `Plan actualizado${data.branch ? ` (${data.branch})` : ""}: ${data.phasesSynced} fases, ${data.tasksSynced} tareas`,
+                        : `Plan actualizado (${sourceLabel}${data.branch ? ` · ${data.branch}` : ""}): ${data.phasesSynced} fases, ${data.tasksSynced} tareas`,
                     type: "success",
                 });
                 loadTareas(proyecto.id);
@@ -336,8 +373,8 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
             } else {
                 throw new Error(data.error || "Error al sincronizar");
             }
-        } catch (e: any) {
-            setToast({ message: e.message || "Error al sincronizar plan", type: "error" });
+        } catch (e: unknown) {
+            setToast({ message: e instanceof Error ? e.message : "Error al sincronizar plan", type: "error" });
         } finally {
             setIsSyncingPlan(false);
         }
@@ -814,15 +851,9 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                         <>
                                             <button
                                                 type="button"
-                                                onClick={() => {
-                                                    if (proyecto.githubRepo) {
-                                                        void handleSyncPlan(false);
-                                                    } else {
-                                                        localPlanInputRef.current?.click();
-                                                    }
-                                                }}
+                                                onClick={() => void handleSyncPlan(false)}
                                                 disabled={isSyncingPlan}
-                                                title="Actualizar _BLUEPRINT/PLAN_DE_TRABAJO.md automáticamente en el CRM"
+                                                title="Leer _BLUEPRINT/PLAN_DE_TRABAJO.md de la carpeta local y actualizar CRM y GitHub"
                                                 className="bg-mie-blue/10 hover:bg-mie-blue/20 text-mie-blue px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors"
                                             >
                                                 {isSyncingPlan ? <Loader2 size={14} className="animate-spin" /> : <Github size={14} />}

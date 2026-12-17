@@ -21,6 +21,12 @@ import { TipoDocumentoLegal, EntidadFirmante, ENTIDADES_LEGALES } from "@/lib/ut
 import { CotizacionView } from "@/components/cotizaciones/CotizacionView";
 import AIBriefInput, { AiProposal } from "@/components/cotizaciones/AIBriefInput";
 import QuotationForm from "@/components/cotizaciones/QuotationForm";
+import { buildInitialPlanMarkdown } from "@/lib/github/planTemplate";
+import {
+    extractCleanLocalPath,
+    initLocalProjectViaBridge,
+    pickLocalFolderViaBridge,
+} from "@/lib/local/localBridgeClient";
 
 const LOCAL_PROJECTS_ROOT = "C:\\Users\\USUARIO\\OneDrive\\Documentos\\PROYECTOS";
 
@@ -436,15 +442,35 @@ export default function CotizacionesPage() {
 
     async function handleBrowseLocalFolder() {
         if (!initProjectCot) return;
+        const subName = buildDefaultLocalPath(initProjectCot.empresaNombre).split("\\").pop() || "proyecto";
+
+        // 1. Intentar selector nativo Windows vía puente local (funciona en OneDrive\Documentos sin bloqueo de Chrome)
+        const bridgePick = await pickLocalFolderViaBridge(existingLocalPath);
+        if (bridgePick) {
+            if (bridgePick.cancelled || !bridgePick.path) return;
+            if (localFolderMode === "create") {
+                const selectedNorm = bridgePick.path.replace(/\\+$/, "");
+                const finalPath = selectedNorm.toLowerCase().endsWith(`\\${subName.toLowerCase()}`)
+                    ? selectedNorm
+                    : `${selectedNorm}\\${subName}`;
+                setExistingLocalPath(finalPath);
+                setToast({ message: `Ruta seleccionada: ${finalPath}`, type: "success" });
+            } else {
+                setExistingLocalPath(bridgePick.path);
+                setToast({ message: `Carpeta seleccionada: ${bridgePick.path}`, type: "success" });
+            }
+            return;
+        }
+
+        // 2. Fallback si el puente local no está activo en este equipo
         const picker = (window as unknown as { showDirectoryPicker?: (opts?: { mode?: string }) => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker;
         if (!picker) {
-            setToast({ message: "Tu navegador no soporta Examinar carpeta; escribe la ruta manualmente.", type: "info" });
+            setToast({ message: "Puente local no detectado; escribe la ruta manualmente.", type: "info" });
             return;
         }
         try {
             const dirHandle = await picker({ mode: localFolderMode === "create" ? "readwrite" : "read" });
             if (localFolderMode === "create") {
-                const subName = buildDefaultLocalPath(initProjectCot.empresaNombre).split("\\").pop() || "proyecto";
                 await dirHandle.getDirectoryHandle(subName, { create: true });
                 const basePrefix = existingLocalPath.includes("\\")
                     ? existingLocalPath.slice(0, existingLocalPath.lastIndexOf("\\"))
@@ -458,7 +484,7 @@ export default function CotizacionesPage() {
             }
         } catch (err: unknown) {
             if (err instanceof Error && err.name === "AbortError") return;
-            setToast({ message: "No se pudo acceder a la carpeta seleccionada.", type: "error" });
+            setToast({ message: "No se pudo acceder a la carpeta seleccionada (OneDrive bloqueado por navegador; inicia el puente local o pega la ruta).", type: "error" });
         }
     }
 
@@ -492,7 +518,9 @@ export default function CotizacionesPage() {
                           nombre: selectedDevs.map((d) => d.nombre).join(", "),
                       }
                     : undefined;
-            const initialLocalPath = existingLocalPath.trim() || buildDefaultLocalPath(initProjectCot.empresaNombre);
+            const initialLocalPath =
+                extractCleanLocalPath(existingLocalPath.trim()) ||
+                buildDefaultLocalPath(initProjectCot.empresaNombre);
             const proyecto = await generarDesdeCotizacion(
                 initProjectCot,
                 devInfo,
@@ -503,6 +531,7 @@ export default function CotizacionesPage() {
             await updateCotizacion(initProjectCot.id, { estado: EstadoCotizacion.APROBADA_CLIENTE });
             
             let successMessage = "Proyecto generado exitosamente";
+            let linkedRepoFullName: string | null = null;
 
             if (githubMode === "link") {
                     if (!existingGithubRepo.trim()) {
@@ -533,6 +562,7 @@ export default function CotizacionesPage() {
                     if (repoRes.ok) {
                         const repoData = await repoRes.json();
                         if (repoData.full_name) {
+                            linkedRepoFullName = repoData.full_name;
                             // Link project to repo
                             await fetch(`/api/proyectos/${proyecto.id}`, {
                                 method: "PUT",
@@ -583,6 +613,7 @@ export default function CotizacionesPage() {
                     if (repoRes.ok) {
                         const repoData = await repoRes.json();
                         if (repoData.full_name) {
+                            linkedRepoFullName = repoData.full_name;
                             await fetch(`/api/proyectos/${proyecto.id}`, {
                                 method: "PUT",
                                 headers: { "Content-Type": "application/json" },
@@ -603,7 +634,27 @@ export default function CotizacionesPage() {
                     }
                 }
 
-                if (localFolderMode === "create") {
+                const initialPlanMarkdown = buildInitialPlanMarkdown(
+                    initProjectCot.tituloPropuesta,
+                    initProjectCot.fasesJson
+                );
+                const localInitRes = await initLocalProjectViaBridge({
+                    localPath: initialLocalPath,
+                    githubRepo: linkedRepoFullName,
+                    initialPlanMarkdown,
+                    projectTitle: proyecto.titulo,
+                });
+                if (localInitRes) {
+                    await fetch(`/api/proyectos/${proyecto.id}/sync-plan`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            markdown: localInitRes.markdown,
+                            branch: localInitRes.branch,
+                            localPath: localInitRes.localPath,
+                        }),
+                    }).catch(() => {});
+                } else if (localFolderMode === "create") {
                     await fetch(`/api/proyectos/${proyecto.id}/local-init`, { method: "POST" }).catch(() => {});
                 }
 

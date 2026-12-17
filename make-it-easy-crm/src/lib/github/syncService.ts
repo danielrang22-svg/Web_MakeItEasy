@@ -368,7 +368,12 @@ export async function syncPlanToDb(proyectoId: string, parsedPhases: ParsedPhase
   return { success: true, phasesSynced, tasksSynced, tasksDeleted };
 }
 
-export async function commitPlanToGithub(repo: string, markdown: string, message: string): Promise<{ success: boolean; sha?: string }> {
+export async function commitPlanToGithub(
+  repo: string,
+  markdown: string,
+  message: string,
+  branch?: string
+): Promise<{ success: boolean; sha?: string; branch?: string; unchanged?: boolean }> {
   const token = process.env.GITHUB_TOKEN;
   if (!token) {
     throw new Error("GITHUB_TOKEN no configurado en el servidor");
@@ -377,25 +382,47 @@ export async function commitPlanToGithub(repo: string, markdown: string, message
   const headers = {
     "Authorization": `Bearer ${token}`,
     "Accept": "application/vnd.github.v3+json",
-    "Content-Type": "application/json"
+    "Content-Type": "application/json",
   };
 
-  // 1. Try to find the file first to get its SHA if it exists
-  let sha: string | undefined;
-  let targetPath = "_BLUEPRINT/PLAN_DE_TRABAJO.md";
-  
-  try {
-    let res = await fetch(`https://api.github.com/repos/${repo}/contents/_BLUEPRINT/PLAN_DE_TRABAJO.md`, { headers });
-    if (!res.ok) {
-      res = await fetch(`https://api.github.com/repos/${repo}/contents/PLAN_DE_TRABAJO.md`, { headers });
-      if (res.ok) {
-        targetPath = "PLAN_DE_TRABAJO.md";
+  // Validate requested branch exists on GitHub; fall back to repo default branch if local branch isn't pushed yet
+  let targetBranch: string | undefined;
+  const cleanBranch = typeof branch === "string" && branch.trim() && branch.trim() !== "HEAD" ? branch.trim() : undefined;
+  if (cleanBranch) {
+    try {
+      const branchRes = await fetch(
+        `https://api.github.com/repos/${repo}/branches/${encodeURIComponent(cleanBranch)}`,
+        { headers, cache: "no-store" }
+      );
+      if (branchRes.ok) {
+        targetBranch = cleanBranch;
       }
+    } catch {
+      targetBranch = undefined;
     }
-    
+  }
+
+  // 1. Check existing _BLUEPRINT/PLAN_DE_TRABAJO.md on target branch to get SHA and detect unchanged content
+  let sha: string | undefined;
+  const targetPath = "_BLUEPRINT/PLAN_DE_TRABAJO.md";
+  const refQuery = targetBranch ? `?ref=${encodeURIComponent(targetBranch)}` : "";
+
+  try {
+    const res = await fetch(
+      `https://api.github.com/repos/${repo}/contents/${targetPath}${refQuery}`,
+      { headers, cache: "no-store" }
+    );
     if (res.ok) {
       const data = await res.json();
       sha = data.sha;
+      if (typeof data.content === "string") {
+        const existingContent = Buffer.from(data.content, "base64").toString("utf-8");
+        const normExisting = existingContent.replace(/\r\n/g, "\n").trimEnd();
+        const normIncoming = markdown.replace(/\r\n/g, "\n").trimEnd();
+        if (normExisting === normIncoming) {
+          return { success: true, sha, branch: targetBranch, unchanged: true };
+        }
+      }
     }
   } catch (err) {
     console.warn("[commitPlanToGithub] Error checking existing file: ", err);
@@ -404,18 +431,19 @@ export async function commitPlanToGithub(repo: string, markdown: string, message
   // 2. Base64 encode the markdown content
   const contentBase64 = Buffer.from(markdown, "utf-8").toString("base64");
 
-  // 3. Perform the PUT request to create/update
+  // 3. Perform the PUT request to create/update _BLUEPRINT/PLAN_DE_TRABAJO.md
   const putUrl = `https://api.github.com/repos/${repo}/contents/${targetPath}`;
-  const body = {
+  const body: Record<string, unknown> = {
     message,
     content: contentBase64,
-    sha // If undefined, GitHub API creates a new file; if present, updates it
   };
+  if (sha) body.sha = sha;
+  if (targetBranch) body.branch = targetBranch;
 
   const putRes = await fetch(putUrl, {
     method: "PUT",
     headers,
-    body: JSON.stringify(body)
+    body: JSON.stringify(body),
   });
 
   if (!putRes.ok) {
@@ -424,7 +452,7 @@ export async function commitPlanToGithub(repo: string, markdown: string, message
   }
 
   const putData = await putRes.json();
-  return { success: true, sha: putData.content?.sha };
+  return { success: true, sha: putData.content?.sha, branch: targetBranch, unchanged: false };
 }
 
 function statusToEmoji(estado: string): string {
