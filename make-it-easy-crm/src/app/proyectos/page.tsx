@@ -91,7 +91,7 @@ export default function ProyectosPage() {
             return sortDir === "asc" ? cmp : -cmp;
         });
         return list;
-    }, [proyectos, searchQuery, filterEstado, filterCliente, sortField, sortDir, ordenes, viewContext]);
+    }, [proyectos, searchQuery, filterEstado, filterCliente, filterDev, sortField, sortDir, ordenes, viewContext]);
 
     const getFlowStats = (proyectoId: string) => {
         let activos = 0; let pausados = 0; let errores = 0;
