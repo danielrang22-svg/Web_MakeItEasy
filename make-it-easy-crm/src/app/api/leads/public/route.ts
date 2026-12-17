@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { sanitize } from '@/lib/validate';
 import { execSync } from 'child_process';
 import fs from 'fs';
+import { syncContactoFromLead } from '@/lib/contactos/syncFromLeads';
 
 export async function GET(request: NextRequest) {
   try {
@@ -139,6 +140,18 @@ export async function POST(request: NextRequest) {
         planInteres: sanitize(planInteres) || "",
       }
     } as any); // cast since schema types might not compile yet locally in IDE
+
+    await syncContactoFromLead(prisma, {
+      nombreContacto: newLead.nombreContacto,
+      empresa: newLead.empresa,
+      telefono: newLead.telefono,
+      email: newLead.email,
+      notas: newLead.notas,
+      origenLead: newLead.origenLead,
+      etapa: newLead.etapa,
+    }).catch((err) => {
+      console.error('Error syncing public lead to contacto:', err);
+    });
 
     return NextResponse.json({ success: true, id: newLead.id }, { status: 201 });
   } catch (error) {

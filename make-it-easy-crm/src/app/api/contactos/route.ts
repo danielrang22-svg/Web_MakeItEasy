@@ -2,13 +2,17 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { verifyAuthRole } from '@/lib/auth';
 import { requireFields, sanitize } from '@/lib/validate';
+import { serializeContacto, syncAllLeadsToContactos } from '@/lib/contactos/syncFromLeads';
 
 export async function GET(request: NextRequest) {
   const auth = await verifyAuthRole(request);
   if (!auth) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
+    await syncAllLeadsToContactos(prisma).catch((err) => {
+      console.error('Error syncing leads to contactos:', err);
+    });
     const data = await prisma.contacto.findMany({ orderBy: { fechaCreacion: 'desc' } });
-    return NextResponse.json(data);
+    return NextResponse.json(data.map(serializeContacto));
   } catch (error) { return NextResponse.json({ error: 'Error' }, { status: 500 }); }
 }
 
@@ -46,6 +50,6 @@ export async function POST(request: NextRequest) {
         tags: Array.isArray(body.tags) ? body.tags.join(',') : (body.tags || ''),
       }
     });
-    return NextResponse.json(newData, { status: 201 });
+    return NextResponse.json(serializeContacto(newData), { status: 201 });
   } catch (error) { return NextResponse.json({ error: 'Error' }, { status: 500 }); }
 }
