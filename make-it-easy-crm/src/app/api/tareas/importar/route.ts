@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import OpenAI from "openai";
 import { verifyAuthRole } from "@/lib/auth";
+import { resolveActiveAiConnection } from "@/lib/ai/resolveConnection";
 import mammoth from "mammoth";
 
 export async function POST(request: NextRequest) {
@@ -16,25 +17,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "No se proporcionaron archivos." }, { status: 400 });
     }
 
-    const aiConn = await prisma.aiConnection.findFirst();
-
-    let apiKey = aiConn?.apiKey;
-    if (!apiKey) {
-      apiKey = process.env.OPENAI_API_KEY;
+    const resolved = await resolveActiveAiConnection();
+    if (!resolved) {
+      return NextResponse.json({ error: "No hay una API Key configurada en Ajustes -> Agente IA." }, { status: 400 });
     }
-
-    if (!apiKey) {
-      return NextResponse.json({ error: "No hay una API Key de OpenAI configurada." }, { status: 500 });
-    }
-
-    const upperKey = apiKey.toUpperCase();
-    const isPlaceholder = upperKey.includes('COLOCA') || upperKey.includes('AQUI_TU_API_KEY') || upperKey.startsWith('SK-COLOCA');
-    const hasNonAscii = /[^\x00-\x7F]/.test(apiKey);
-    const hasWhitespace = /\s/.test(apiKey);
-
-    if (hasNonAscii || hasWhitespace || isPlaceholder) {
-      return NextResponse.json({ error: "La API Key configurada es inválida (valor por defecto). Edítala en Ajustes -> Agente IA." }, { status: 400 });
-    }
+    const apiKey = resolved.apiKey;
 
     const openai = new OpenAI({ apiKey });
 

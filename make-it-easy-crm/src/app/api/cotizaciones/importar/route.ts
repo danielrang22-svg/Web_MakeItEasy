@@ -1,14 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
 import { verifyAuthRole } from '@/lib/auth';
+import { resolveActiveAiConnection } from '@/lib/ai/resolveConnection';
 import prisma from '@/lib/prisma';
-
-const PROVIDER_BASE_URLS: Record<string, string | undefined> = {
-  openai: undefined,
-  deepseek: 'https://api.deepseek.com',
-  anthropic: undefined,
-  gemini: 'https://generativelanguage.googleapis.com/v1beta/openai/',
-};
 
 export async function POST(request: NextRequest) {
   try {
@@ -80,44 +74,11 @@ export async function POST(request: NextRequest) {
       No incluyas la empresa ni el contacto (esos ya los sabemos).
     `;
 
-    const activeAgent = await prisma.agent.findFirst({
-      where: { activo: true },
-      include: { conexion: true },
-    });
-
-    // Fallback logic: check active agent first, then any openai connection in DB, then env
-    let apiKey = activeAgent?.conexion?.apiKey;
-    let modelo = activeAgent?.conexion?.modelo || 'gpt-4o-mini';
-    let baseURL = activeAgent?.conexion?.baseUrl || PROVIDER_BASE_URLS[activeAgent?.conexion?.proveedor ?? 'openai'];
-
-    if (!apiKey) {
-      const fallbackConnection = await prisma.aiConnection.findFirst();
-      if (fallbackConnection?.apiKey) {
-        apiKey = fallbackConnection.apiKey;
-        modelo = fallbackConnection.modelo || modelo;
-        baseURL = fallbackConnection.baseUrl || PROVIDER_BASE_URLS[fallbackConnection.proveedor] || baseURL;
-      } else {
-        apiKey = process.env.OPENAI_API_KEY;
-      }
+    const resolved = await resolveActiveAiConnection('gpt-4o-mini');
+    if (!resolved) {
+      return NextResponse.json({ error: 'No hay una API Key válida configurada en Ajustes -> Agente IA.' }, { status: 400 });
     }
-
-    if (!apiKey) {
-      return NextResponse.json({ error: 'No hay una API Key configurada.' }, { status: 503 });
-    }
-
-    const upperKey = apiKey.toUpperCase();
-    const isPlaceholder = upperKey.includes('COLOCA') || upperKey.includes('AQUI_TU_API_KEY') || upperKey.startsWith('SK-COLOCA');
-    if (isPlaceholder) {
-      const fallbackConnection = await prisma.aiConnection.findFirst();
-      const fallbackKeyUpper = fallbackConnection?.apiKey ? fallbackConnection.apiKey.toUpperCase() : '';
-      if (fallbackConnection?.apiKey && !fallbackKeyUpper.includes('COLOCA') && !fallbackKeyUpper.startsWith('SK-COLOCA')) {
-        apiKey = fallbackConnection.apiKey;
-        modelo = fallbackConnection.modelo || modelo;
-        baseURL = fallbackConnection.baseUrl || PROVIDER_BASE_URLS[fallbackConnection.proveedor] || baseURL;
-      } else {
-        return NextResponse.json({ error: 'La API Key activa en Ajustes es invalida (valor por defecto). Editala en Ajustes -> Agente IA.' }, { status: 400 });
-      }
-    }
+    const { apiKey, modelo, baseURL } = resolved;
 
     const openai = new OpenAI({
       apiKey,

@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { resolveBaseUrl } from "@/lib/ai/providers";
 import OpenAI from "openai";
 import { verifyAuthRole } from "@/lib/auth";
+import { decryptSecret } from "@/lib/ai/crypto";
 
 export async function POST(request: NextRequest) {
   const auth = await verifyAuthRole(request);
@@ -31,14 +32,14 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    let apiKey = activeAgent?.conexion?.apiKey;
+    let apiKey = decryptSecret(activeAgent?.conexion?.apiKey);
     let modelo = activeAgent?.conexion?.modelo || 'gpt-4o-mini';
     let baseURL = resolveBaseUrl(activeAgent?.conexion?.proveedor ?? 'openai', activeAgent?.conexion?.baseUrl);
     const systemPromptBase = activeAgent?.systemPrompt;
 
     if (!apiKey) {
       const aiConn = await prisma.aiConnection.findFirst();
-      apiKey = aiConn?.apiKey || process.env.OPENAI_API_KEY;
+      apiKey = decryptSecret(aiConn?.apiKey) || process.env.OPENAI_API_KEY || "";
       if (aiConn) {
         modelo = aiConn.modelo || modelo;
         baseURL = resolveBaseUrl(aiConn.proveedor, aiConn.baseUrl);

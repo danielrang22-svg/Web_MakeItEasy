@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
 import { verifyAuthRole } from "@/lib/auth";
+import { resolveActiveAiConnection } from "@/lib/ai/resolveConnection";
 
 export async function GET(request: NextRequest) {
   const auth = await verifyAuthRole(request, ["admin"]);
@@ -9,14 +9,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const activeAgent = await prisma.agent.findFirst({
-      where: { activo: true },
-      include: { conexion: true },
-    });
-
-    const conn =
-      activeAgent?.conexion ||
-      (await prisma.aiConnection.findFirst());
+    const conn = await resolveActiveAiConnection();
 
     if (!conn || !conn.apiKey) {
       return NextResponse.json({
