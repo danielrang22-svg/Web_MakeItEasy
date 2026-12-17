@@ -45,14 +45,27 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
         );
       }
       const result = await syncPlanToDb(project.id, phases);
+      let githubSynced = false;
+      if (project.githubRepo) {
+        try {
+          await commitPlanToGithub(
+            project.githubRepo,
+            body.markdown,
+            "chore(sync): actualiza _BLUEPRINT/PLAN_DE_TRABAJO.md desde carpeta local"
+          );
+          githubSynced = true;
+        } catch (ghErr) {
+          console.warn("[sync-plan] No se pudo subir plan local a GitHub:", ghErr);
+        }
+      }
       await recordProjectEvent({
         proyectoId: project.id,
         autorNombre: auth.nombre,
         autorEmail: auth.email,
-        entrada: `PLAN_DE_TRABAJO.md sincronizado desde carpeta local (${result.phasesSynced} fases, ${result.tasksSynced} tareas).`,
+        entrada: `PLAN_DE_TRABAJO.md sincronizado desde carpeta local (${result.phasesSynced} fases, ${result.tasksSynced} tareas${githubSynced ? ", actualizado en GitHub" : ""}).`,
         webhookEvent: "proyecto.plan_local_synced",
       });
-      return NextResponse.json({ ...result, source: "local" });
+      return NextResponse.json({ ...result, source: "local", githubSynced });
     }
 
     if (!project.githubRepo) {
