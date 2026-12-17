@@ -4,15 +4,19 @@ import { verifyAuthRole } from '@/lib/auth';
 import { requireFields, sanitize } from '@/lib/validate';
 import { generatePortalToken } from '@/lib/reportes/token';
 import { recordProjectEvent } from '@/lib/notify';
+import { getProyectoProductionUrlsMap } from '@/lib/proyectoHealth';
 
 export async function GET(request: NextRequest) {
   const auth = await verifyAuthRole(request);
   if (!auth) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
-    const proyectos = await prisma.proyecto.findMany({
-      orderBy: { fechaCreacion: 'desc' },
-    });
-    return NextResponse.json(proyectos);
+    const [proyectos, prodUrls] = await Promise.all([
+      prisma.proyecto.findMany({ orderBy: { fechaCreacion: 'desc' } }),
+      getProyectoProductionUrlsMap(),
+    ]);
+    return NextResponse.json(
+      proyectos.map((p) => ({ ...p, productionUrl: prodUrls.get(p.id) ?? null }))
+    );
   } catch (error) {
     console.error('GET /api/proyectos error:', error);
     return NextResponse.json({ error: 'Error fetching proyectos' }, { status: 500 });
