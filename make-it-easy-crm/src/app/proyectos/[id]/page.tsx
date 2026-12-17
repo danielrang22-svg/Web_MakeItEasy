@@ -72,6 +72,7 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
     const [selectedTask, setSelectedTask] = useState<Tarea | null>(null);
     const [isSyncingPlan, setIsSyncingPlan] = useState(false);
     const [showInvoiceModal, setShowInvoiceModal] = useState(false);
+    const [vpsHealth, setVpsHealth] = useState<{ checking: boolean; ok?: boolean; status?: number; latencyMs?: number } | null>(null);
 
     // Flow Modals
     const [showFlowModal, setShowFlowModal] = useState(false);
@@ -166,8 +167,28 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
         try {
             await updateProyecto(proyecto.id, { notas: notes });
             setToast({ message: "Notas actualizadas", type: "success" });
-        } catch (e) {
+        } catch {
             setToast({ message: "Error al guardar notas", type: "error" });
+        }
+    };
+
+    const handleProductionUrlChange = async (url: string) => {
+        try {
+            await updateProyecto(proyecto.id, { productionUrl: url.trim() || null });
+            setToast({ message: "URL de VPS guardada", type: "success" });
+        } catch {
+            setToast({ message: "Error al guardar URL de VPS", type: "error" });
+        }
+    };
+
+    const checkVpsHealth = async () => {
+        setVpsHealth({ checking: true });
+        try {
+            const res = await fetch(`/api/proyectos/${proyecto.id}/health`);
+            const data = await res.json();
+            setVpsHealth({ checking: false, ok: Boolean(data.ok), status: data.status, latencyMs: data.latencyMs });
+        } catch {
+            setVpsHealth({ checking: false, ok: false, status: 0 });
         }
     };
 
@@ -488,6 +509,19 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                 >
                                     Copiar cmd
                                 </button>
+                                {proyecto.githubRepo && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            navigator.clipboard.writeText(`cd "${proyecto.localPath}" && git pull`);
+                                            setToast({ message: "Comando git pull copiado", type: "success" });
+                                        }}
+                                        className="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-500 hover:bg-sky-500/20 font-bold shrink-0"
+                                        title="Copiar comando para bajar cambios de GitHub a tu carpeta local"
+                                    >
+                                        git pull
+                                    </button>
+                                )}
                             </div>
                         ) : (
                             <button
@@ -518,6 +552,36 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                 Crear / vincular Google Drive...
                             </button>
                         )}
+                    </div>
+                    <div className="mt-2 border-t border-border/50 pt-2">
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                            <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">Estado en VPS</p>
+                            {vpsHealth && !vpsHealth.checking && (
+                                <span className={`text-[10px] font-bold ${vpsHealth.ok ? "text-emerald-500" : "text-red-500"}`}>
+                                    {vpsHealth.ok ? `Online (${vpsHealth.status} · ${vpsHealth.latencyMs}ms)` : "Offline"}
+                                </span>
+                            )}
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                            <input
+                                type="url"
+                                className="bg-transparent border-none text-[11px] font-semibold text-foreground w-full focus:ring-0 outline-none p-0 truncate"
+                                value={proyecto.productionUrl || ""}
+                                onChange={(e) => setProyecto({ ...proyecto, productionUrl: e.target.value })}
+                                onBlur={(e) => handleProductionUrlChange(e.target.value)}
+                                placeholder="https://app-cliente.com"
+                            />
+                            {proyecto.productionUrl && (
+                                <button
+                                    type="button"
+                                    onClick={checkVpsHealth}
+                                    disabled={vpsHealth?.checking}
+                                    className="text-[10px] px-1.5 py-0.5 rounded bg-mie-primary/10 text-mie-primary hover:bg-mie-primary/20 font-bold shrink-0"
+                                >
+                                    {vpsHealth?.checking ? "..." : "Ping VPS"}
+                                </button>
+                            )}
+                        </div>
                     </div>
                     <div className="mt-2 border-t border-border/50 pt-2">
                         <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider mb-1">Herramientas</p>
