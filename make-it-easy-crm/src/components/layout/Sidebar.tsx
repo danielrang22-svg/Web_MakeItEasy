@@ -17,7 +17,6 @@ const ALL_MENU_ITEMS = [
     { href: "/kanban",       icon: LayoutDashboard, label: "Pipeline",      roles: ["admin", "ventas", "comercial"] },
     { href: "/contactos",    icon: Users,           label: "Contactos",     roles: ["admin", "ventas", "comercial"] },
     { href: "/empresas",     icon: Building2,       label: "Empresas",      roles: ["admin", "ventas", "comercial"] },
-    { href: "/compras",      icon: ShoppingCart,    label: "Compras",       roles: ["admin", "ventas", "comercial"] },
     // Sección técnica — oculta para rol 'comercial'
     { href: "/cotizaciones", icon: FileText,        label: "Cotizaciones",  roles: ["admin", "ventas", "comercial"] },
     { href: "/productos",    icon: Package,         label: "Productos",     roles: ["admin", "ventas", "comercial"] },
