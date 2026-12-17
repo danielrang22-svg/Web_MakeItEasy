@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { verifyAuthRole } from '@/lib/auth';
 import { requireFields, requireNumber, sanitize } from '@/lib/validate';
+import { syncContactoFromLead } from '@/lib/contactos/syncFromLeads';
 
 export async function GET(request: NextRequest) {
   const auth = await verifyAuthRole(request);
@@ -46,6 +47,9 @@ export async function POST(request: NextRequest) {
         procesoAAutomatizar: sanitize(body.procesoAAutomatizar) || '',
         planInteres: sanitize(body.planInteres) || '',
       },
+    });
+    await syncContactoFromLead(prisma, newLead).catch((err) => {
+      console.error('Error syncing lead to contacto:', err);
     });
     return NextResponse.json(newLead, { status: 201 });
   } catch (error) {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuthRole } from '@/lib/auth';
 import prisma from '@/lib/prisma';
 import { sanitize } from '@/lib/validate';
+import { syncContactoFromLead } from '@/lib/contactos/syncFromLeads';
 
 export async function POST(request: NextRequest) {
   const auth = await verifyAuthRole(request);
@@ -44,6 +45,10 @@ export async function POST(request: NextRequest) {
         sector: sanitize(String(b.category ?? '')),
         radarPlaceId: String(b.id),
       },
+    });
+
+    await syncContactoFromLead(prisma, lead).catch((err) => {
+      console.error('Error syncing radar lead to contacto:', err);
     });
 
     return NextResponse.json({ leadId: lead.id, duplicated: false }, { status: 201 });

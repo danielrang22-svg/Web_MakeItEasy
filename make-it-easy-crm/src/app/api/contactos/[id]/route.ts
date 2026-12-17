@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { verifyAuthRole } from '@/lib/auth';
 import { sanitize } from '@/lib/validate';
+import { serializeContacto } from '@/lib/contactos/syncFromLeads';
 
 export async function PUT(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const auth = await verifyAuthRole(request);
@@ -33,7 +34,7 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
       }
     });
 
-    return NextResponse.json(updated);
+    return NextResponse.json(serializeContacto(updated));
   } catch (error) { return NextResponse.json({ error: 'Error' }, { status: 500 }); }
 }
 

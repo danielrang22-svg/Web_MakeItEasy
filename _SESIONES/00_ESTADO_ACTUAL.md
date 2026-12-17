@@ -1,5 +1,5 @@
 # Estado actual — Web_MakeItEasy
-Actualizado: 2026-12-16 11:15 | Sesión: 2026-12-16_1115_web-seo-estrategico.md
+Actualizado: 2026-12-17 13:26 | Sesión: 2026-12-17_1326_contactos-sync-leads.md
 
 ## Objetivo del proyecto
 Sitio público de Make It Easy y CRM interno (leads, cotizaciones, proyectos y Radar de prospección).

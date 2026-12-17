@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { Contacto, ContactoCreateData, ContactoUpdateData, Interaccion, TipoInteraccion } from "../types";
+import { parseContactoTags } from "../contactos/syncFromLeads";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
@@ -26,7 +27,11 @@ export const useContactosStore = create<ContactosState>((set, get) => ({
         try {
             const res = await fetch('/api/contactos');
             if (!res.ok) { set({ error: `Error cargando contactos (${res.status})` }); return; }
-            set({ contactos: await res.json() });
+            const raw = await res.json();
+            const normalized: Contacto[] = Array.isArray(raw)
+                ? raw.map((c) => ({ ...c, tags: parseContactoTags(c.tags) }))
+                : [];
+            set({ contactos: normalized });
         } catch { set({ error: "Error de conexión. Verifica tu red." }); }
     },
 
@@ -80,7 +85,7 @@ export function getFilteredContactos(state: ContactosState): Contacto[] {
                 c.empresaNombre.toLowerCase().includes(q) ||
                 c.cargo.toLowerCase().includes(q) ||
                 c.email.toLowerCase().includes(q) ||
-                c.tags.some((t) => t.toLowerCase().includes(q))
+                parseContactoTags(c.tags).some((t) => t.toLowerCase().includes(q))
         );
     }
     return result.sort((a, b) => a.nombre.localeCompare(b.nombre));
