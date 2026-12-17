@@ -5,17 +5,33 @@ import { requireFields, sanitize } from '@/lib/validate';
 import { generatePortalToken } from '@/lib/reportes/token';
 import { recordProjectEvent } from '@/lib/notify';
 import { getProyectoProductionUrlsMap } from '@/lib/proyectoHealth';
+import { getActiveGrantorsForUser, getProjectAccess } from '@/lib/proyectoAccess';
 
 export async function GET(request: NextRequest) {
   const auth = await verifyAuthRole(request);
   if (!auth) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
-    const [proyectos, prodUrls] = await Promise.all([
+    const [proyectos, prodUrls, activeGrantors] = await Promise.all([
       prisma.proyecto.findMany({ orderBy: { fechaCreacion: 'desc' } }),
       getProyectoProductionUrlsMap(),
+      auth.role === 'admin' ? Promise.resolve([] as string[]) : getActiveGrantorsForUser(auth.email),
     ]);
     return NextResponse.json(
-      proyectos.map((p) => ({ ...p, productionUrl: prodUrls.get(p.id) ?? null }))
+      proyectos.map((p) => {
+        const access = getProjectAccess({
+          userEmail: auth.email,
+          userRole: auth.role,
+          desarrolladorEmail: p.desarrolladorEmail,
+          activeGrantorEmails: activeGrantors,
+        });
+        return {
+          ...p,
+          productionUrl: prodUrls.get(p.id) ?? null,
+          canEdit: access.canEdit,
+          accessMode: access.accessMode,
+          isShared: access.isShared,
+        };
+      })
     );
   } catch (error) {
     console.error('GET /api/proyectos error:', error);

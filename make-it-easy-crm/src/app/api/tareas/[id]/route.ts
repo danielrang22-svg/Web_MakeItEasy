@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { verifyAuthRole } from '@/lib/auth';
 import { exportProjectPlanToGithub } from '@/lib/github/syncService';
+import { canUserEditProyecto } from '@/lib/proyectoAccess';
 
 export async function PUT(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const auth = await verifyAuthRole(request);
@@ -9,6 +10,13 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
 
   try {
     const { id } = await props.params;
+    const currentTask = await prisma.tarea.findUnique({ where: { id }, select: { proyectoId: true } });
+    if (currentTask?.proyectoId) {
+      const canEdit = await canUserEditProyecto(currentTask.proyectoId, auth.email, auth.role);
+      if (!canEdit) {
+        return NextResponse.json({ error: 'Solo tienes permiso de lectura en este proyecto.' }, { status: 403 });
+      }
+    }
     const body = await request.json();
     const updateData: any = {};
 

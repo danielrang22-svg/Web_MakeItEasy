@@ -4,6 +4,7 @@ import { verifyAuthRole } from '@/lib/auth';
 import { auditLog } from '@/lib/audit';
 import { recordProjectEvent } from '@/lib/notify';
 import { setProyectoProductionUrl } from '@/lib/proyectoHealth';
+import { canUserEditProyecto } from '@/lib/proyectoAccess';
 
 export async function PUT(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   try {
@@ -11,6 +12,13 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
     if (!auth) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 
     const { id } = await props.params;
+    const canEdit = await canUserEditProyecto(id, auth.email, auth.role);
+    if (!canEdit) {
+      return NextResponse.json(
+        { error: "Solo tienes permiso de lectura en este proyecto. Pide acceso de editor a Daniel." },
+        { status: 403 }
+      );
+    }
     const body = await request.json();
     
     // Sanitize body to only allow safe fields

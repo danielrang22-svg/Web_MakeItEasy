@@ -196,6 +196,9 @@ export interface Proyecto {
   desarrolladorNombre?: string | null;
   portalToken?: string | null;
   portalActivo?: boolean;
+  canEdit?: boolean;
+  accessMode?: "admin" | "editor" | "delegated" | "readonly";
+  isShared?: boolean;
   fechaCreacion: string;
   fechaActualizacion: string;
 }
