@@ -71,7 +71,6 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
     const [showAiTask, setShowAiTask] = useState(false);
     const [selectedTask, setSelectedTask] = useState<Tarea | null>(null);
     const [isSyncingPlan, setIsSyncingPlan] = useState(false);
-    const [autoSyncMinutes, setAutoSyncMinutes] = useState<number>(2);
     const [lastPlanAutoSync, setLastPlanAutoSync] = useState<string | null>(null);
     const localPlanInputRef = useRef<HTMLInputElement | null>(null);
     const [showInvoiceModal, setShowInvoiceModal] = useState(false);
@@ -119,9 +118,9 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
         };
     }, [id, loadTareas, loadMilestones]);
 
-    // Auto-sync periódico del PLAN_DE_TRABAJO.md desde GitHub cada X minutos
+    // Auto-sync periódico del PLAN_DE_TRABAJO.md desde GitHub cada 5 minutos
     useEffect(() => {
-        if (!proyecto?.githubRepo || proyecto.canEdit === false || autoSyncMinutes <= 0) return;
+        if (!proyecto?.githubRepo || proyecto.canEdit === false) return;
         const runAutoPlanSync = async () => {
             if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
             try {
@@ -139,9 +138,9 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                 // ignore transient network errors
             }
         };
-        const interval = setInterval(() => void runAutoPlanSync(), autoSyncMinutes * 60 * 1000);
+        const interval = setInterval(() => void runAutoPlanSync(), 5 * 60 * 1000);
         return () => clearInterval(interval);
-    }, [proyecto?.id, proyecto?.githubRepo, proyecto?.canEdit, autoSyncMinutes, loadTareas, loadMilestones]);
+    }, [proyecto?.id, proyecto?.githubRepo, proyecto?.canEdit, loadTareas, loadMilestones]);
 
     const projectGastos = gastos.filter(g => g.proyectoId === id);
     const totalCostos = projectGastos.reduce((sum, g) => sum + g.monto, 0);
@@ -792,29 +791,32 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                             </button>
                                         </>
                                     )}
-                                    {proyecto.githubRepo && proyecto.canEdit !== false && (
+                                    {(proyecto.githubRepo || proyecto.localPath) && proyecto.canEdit !== false && (
                                         <>
-                                            <button 
+                                            <button
                                                 type="button"
-                                                onClick={() => handleSyncPlan(false)}
+                                                onClick={() => {
+                                                    if (proyecto.githubRepo) {
+                                                        void handleSyncPlan(false);
+                                                    } else {
+                                                        localPlanInputRef.current?.click();
+                                                    }
+                                                }}
                                                 disabled={isSyncingPlan}
                                                 className="bg-mie-blue/10 hover:bg-mie-blue/20 text-mie-blue px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors"
                                             >
                                                 {isSyncingPlan ? <Loader2 size={14} className="animate-spin" /> : <Github size={14} />}
                                                 <span className="hidden sm:inline">{isSyncingPlan ? "Sincronizando..." : "Sincronizar Plan"}</span>
                                             </button>
-                                            <select
-                                                value={autoSyncMinutes}
-                                                onChange={(e) => setAutoSyncMinutes(Number(e.target.value))}
-                                                title={lastPlanAutoSync ? `Último auto-sync: ${lastPlanAutoSync}` : "Frecuencia de revisión automática del plan en GitHub"}
-                                                className="px-2 py-1.5 rounded-xl text-[11px] font-bold bg-muted/60 border border-border text-muted-foreground outline-none"
-                                            >
-                                                <option value={2}>Auto: 2m</option>
-                                                <option value={5}>Auto: 5m</option>
-                                                <option value={10}>Auto: 10m</option>
-                                                <option value={0}>Manual</option>
-                                            </select>
-                                            {missingPlanInGithub && (
+                                            {proyecto.githubRepo && (
+                                                <span
+                                                    title={lastPlanAutoSync ? `Último auto-sync: ${lastPlanAutoSync}` : "Revisión automática del plan cada 5 minutos"}
+                                                    className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-muted/60 border border-border text-muted-foreground select-none"
+                                                >
+                                                    Auto: 5m
+                                                </span>
+                                            )}
+                                            {proyecto.githubRepo && missingPlanInGithub && (
                                                 <button
                                                     type="button"
                                                     onClick={() => handleSyncPlan(true)}
