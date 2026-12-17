@@ -60,15 +60,17 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     }
 
     if (mode === "push") {
-      await exportProjectPlanToGithub(project.id);
-      await recordProjectEvent({
-        proyectoId: project.id,
-        autorNombre: auth.nombre,
-        autorEmail: auth.email,
-        entrada: "_BLUEPRINT/PLAN_DE_TRABAJO.md actualizado en GitHub desde el CRM.",
-        webhookEvent: "proyecto.plan_updated_github",
-      });
-      return NextResponse.json({ success: true, updated: true });
+      const pushResult = await exportProjectPlanToGithub(project.id);
+      if (pushResult.updated) {
+        await recordProjectEvent({
+          proyectoId: project.id,
+          autorNombre: auth.nombre,
+          autorEmail: auth.email,
+          entrada: "_BLUEPRINT/PLAN_DE_TRABAJO.md actualizado en GitHub desde el CRM.",
+          webhookEvent: "proyecto.plan_updated_github",
+        });
+      }
+      return NextResponse.json({ success: true, ...pushResult });
     }
 
     if (mode === "init") {

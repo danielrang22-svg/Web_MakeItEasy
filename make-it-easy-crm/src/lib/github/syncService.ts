@@ -499,8 +499,12 @@ export function updateExistingPlanMarkdown(
 /**
  * Rebuilds or updates _BLUEPRINT/PLAN_DE_TRABAJO.md from DB milestones & tasks and commits it to GitHub.
  */
-export async function exportProjectPlanToGithub(proyectoId: string): Promise<void> {
-  if (!process.env.GITHUB_TOKEN) return;
+export async function exportProjectPlanToGithub(
+  proyectoId: string
+): Promise<{ updated: boolean; reason?: string }> {
+  if (!process.env.GITHUB_TOKEN) {
+    throw new Error("GITHUB_TOKEN no configurado en el servidor");
+  }
 
   const project = await prisma.proyecto.findUnique({
     where: { id: proyectoId },
@@ -510,10 +514,24 @@ export async function exportProjectPlanToGithub(proyectoId: string): Promise<voi
     },
   });
 
-  if (!project || !project.githubRepo || project.tareas.length === 0) return;
+  if (!project || !project.githubRepo) {
+    throw new Error("El proyecto no tiene repositorio de GitHub vinculado");
+  }
+  if (project.tareas.length === 0) {
+    return { updated: false, reason: "El proyecto no tiene tareas para exportar" };
+  }
 
+  let existingMd: string | null = null;
   try {
-    const existingMd = await fetchPlanFromGithub(project.githubRepo);
+    existingMd = await fetchPlanFromGithub(project.githubRepo);
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "";
+    if (!msg.includes("No se pudo encontrar el plan de trabajo")) {
+      throw err;
+    }
+  }
+
+  if (existingMd !== null) {
     const milestoneNameById = new Map(project.milestones.map((m) => [m.id, m.nombre]));
     const updatedMd = updateExistingPlanMarkdown(
       existingMd,
@@ -534,10 +552,9 @@ export async function exportProjectPlanToGithub(proyectoId: string): Promise<voi
         updatedMd,
         "chore(sync): actualiza estados en _BLUEPRINT/PLAN_DE_TRABAJO.md desde CRM"
       );
+      return { updated: true };
     }
-    return;
-  } catch {
-    // Plan doesn't exist in GitHub yet; create initial file
+    return { updated: false, reason: "El plan en GitHub ya está al día con el CRM" };
   }
 
   const milestones =
@@ -577,5 +594,6 @@ export async function exportProjectPlanToGithub(proyectoId: string): Promise<voi
     md,
     "chore(sync): actualiza _BLUEPRINT/PLAN_DE_TRABAJO.md desde CRM"
   );
+  return { updated: true };
 }
 
