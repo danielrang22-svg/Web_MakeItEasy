@@ -225,7 +225,15 @@ export default function ProyectosPage() {
                         <button
                             type="button"
                             onClick={() => {
-                                const devs = equipo.filter((u) => u.email.toLowerCase() !== currentUser.email.toLowerCase());
+                                const devs = equipo.filter((u) => {
+                                    const email = u.email.toLowerCase();
+                                    const isDev =
+                                        email === "daniel.makeiteasy@gmail.com" ||
+                                        email === "cristian.makeiteasy@gmail.com" ||
+                                        u.rol === "desarrollador" ||
+                                        (u.cargo || "").toLowerCase().includes("desarrollador");
+                                    return isDev && email !== currentUser.email.toLowerCase();
+                                });
                                 if (!selectedDelegateEmail && devs.length > 0) {
                                     setSelectedDelegateEmail(devs[0].email);
                                 }
@@ -642,7 +650,15 @@ export default function ProyectosPage() {
                             className="w-full px-3 py-2 rounded-xl bg-muted/40 border border-border text-sm outline-none focus:ring-2 focus:ring-mie-primary"
                         >
                             {equipo
-                                .filter((u) => !currentUser || u.email.toLowerCase() !== currentUser.email.toLowerCase())
+                                .filter((u) => {
+                                    const email = u.email.toLowerCase();
+                                    const isDev =
+                                        email === "daniel.makeiteasy@gmail.com" ||
+                                        email === "cristian.makeiteasy@gmail.com" ||
+                                        u.rol === "desarrollador" ||
+                                        (u.cargo || "").toLowerCase().includes("desarrollador");
+                                    return isDev && (!currentUser || email !== currentUser.email.toLowerCase());
+                                })
                                 .map((u) => (
                                     <option key={u.id} value={u.email}>
                                         {u.nombre} ({u.email})
