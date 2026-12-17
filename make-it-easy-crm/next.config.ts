@@ -22,6 +22,10 @@ const nextConfig: NextConfig = {
     "bcryptjs",
   ],
 
+  outputFileTracingIncludes: {
+    "/api/**": ["./node_modules/pdf-parse/**/*"],
+  },
+
   experimental: {
     // Tree-shaking agresivo de iconos (evita importar los ~1500 iconos de lucide).
     optimizePackageImports: ["lucide-react", "date-fns"],
