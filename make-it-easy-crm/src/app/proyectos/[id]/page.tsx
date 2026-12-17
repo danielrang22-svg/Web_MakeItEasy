@@ -825,31 +825,14 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                         <>
                                             <button
                                                 type="button"
-                                                onClick={() => {
-                                                    if (proyecto.githubRepo) {
-                                                        void handleSyncPlan(false);
-                                                    } else {
-                                                        localPlanInputRef.current?.click();
-                                                    }
-                                                }}
+                                                onClick={() => localPlanInputRef.current?.click()}
                                                 disabled={isSyncingPlan}
+                                                title="Seleccionar _BLUEPRINT/PLAN_DE_TRABAJO.md de la carpeta del proyecto para actualizar CRM y GitHub"
                                                 className="bg-mie-blue/10 hover:bg-mie-blue/20 text-mie-blue px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors"
                                             >
-                                                {isSyncingPlan ? <Loader2 size={14} className="animate-spin" /> : <Github size={14} />}
-                                                <span className="hidden sm:inline">{isSyncingPlan ? "Sincronizando..." : "Sincronizar Plan"}</span>
+                                                {isSyncingPlan ? <Loader2 size={14} className="animate-spin" /> : <FolderOpen size={14} />}
+                                                <span className="hidden sm:inline">{isSyncingPlan ? "Actualizando..." : "Actualizar Plan"}</span>
                                             </button>
-                                            {proyecto.githubRepo && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => void handleUpdatePlan()}
-                                                    disabled={isSyncingPlan}
-                                                    title="Actualizar _BLUEPRINT/PLAN_DE_TRABAJO.md en GitHub con el estado actual del CRM"
-                                                    className="bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors"
-                                                >
-                                                    <Github size={14} />
-                                                    <span className="hidden sm:inline">Actualizar Plan</span>
-                                                </button>
-                                            )}
                                             {proyecto.githubRepo && missingPlanInGithub && (
                                                 <button
                                                     type="button"
