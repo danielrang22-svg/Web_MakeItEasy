@@ -283,7 +283,7 @@ DATOS DEL LEAD EN CRM:
     
     // Interceptar el error 401 de OpenAI de raiz
     if (msg.includes('401') && msg.toLowerCase().includes('api key')) {
-      msg = 'La API Key de OpenAI configurada es incorrecta o es un valor de prueba (ej. COLOCA_AQUI...). Por favor, actualízala con una clave real en Ajustes -> Agente IA.';
+      msg = 'La API Key de IA configurada fue rechazada (401). Verifica que la clave esté activa y sin espacios en Ajustes -> Agente IA.';
     }
     
     return NextResponse.json({ error: msg }, { status: 500 });
