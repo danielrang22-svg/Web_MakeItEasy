@@ -335,3 +335,77 @@ export async function commitPlanToGithub(repo: string, markdown: string, message
   return { success: true, sha: putData.content?.sha };
 }
 
+function statusToEmoji(estado: string): string {
+  switch (estado) {
+    case "COMPLETADO":
+      return "✅ Completada";
+    case "EN_PROGRESO":
+      return "🟦 En progreso";
+    case "REVISION":
+      return "👀 En revisión";
+    default:
+      return "⬜ Pendiente";
+  }
+}
+
+function priorityToLabel(prioridad: number): string {
+  if (prioridad >= 3) return "Alta";
+  if (prioridad === 1) return "Baja";
+  return "Media";
+}
+
+/**
+ * Rebuilds _BLUEPRINT/PLAN_DE_TRABAJO.md from DB milestones & tasks and commits it to GitHub.
+ */
+export async function exportProjectPlanToGithub(proyectoId: string): Promise<void> {
+  if (!process.env.GITHUB_TOKEN) return;
+
+  const project = await prisma.proyecto.findUnique({
+    where: { id: proyectoId },
+    include: {
+      milestones: { orderBy: { createdAt: "asc" } },
+      tareas: { where: { parentId: null }, orderBy: { createdAt: "asc" } },
+    },
+  });
+
+  if (!project || !project.githubRepo || project.tareas.length === 0) return;
+
+  const milestones =
+    project.milestones.length > 0
+      ? project.milestones
+      : [{ id: "__default__", nombre: "General", descripcion: "Tareas del proyecto" }];
+
+  let md = `# Plan de Trabajo: ${project.titulo}\n`;
+  md += `**Actualizado desde CRM:** ${new Date().toISOString().split("T")[0]}\n\n---\n\n`;
+
+  milestones.forEach((m, phaseIdx) => {
+    const phaseNum = phaseIdx + 1;
+    const tasks =
+      m.id === "__default__"
+        ? project.tareas
+        : project.tareas.filter((t) => t.milestoneId === m.id);
+    if (tasks.length === 0) return;
+
+    const totalPts = tasks.reduce((acc, t) => acc + (t.estimado || 0), 0);
+    md += `## FASE ${phaseNum}: ${m.nombre.replace(/^FASE\s+\d+:\s*/i, "")}\n`;
+    md += `**Objetivo de la fase:** ${m.descripcion || "Por definir"}\n`;
+    md += `**Puntos totales:** ${totalPts}\n\n`;
+    md += `| # | ID Tarea | Tarea | Descripción | Módulo | Puntos | Prioridad | Fecha | Estado |\n`;
+    md += `|---|----------|-------|-------------|--------|--------|-----------|-------|--------|\n`;
+
+    tasks.forEach((t, idx) => {
+      const code = `${phaseNum}.${idx + 1}`;
+      const desc = (t.descripcion || "Sin descripción").replace(/[\r\n|]+/g, " ").trim();
+      const title = t.titulo.replace(/[\r\n|]+/g, " ").trim();
+      md += `| ${code} | T${code} | ${title} | ${desc} | ${t.tipo || "development"} | ${t.estimado || 3} | ${priorityToLabel(t.prioridad)} | - | ${statusToEmoji(t.estado)} |\n`;
+    });
+    md += `\n---\n\n`;
+  });
+
+  await commitPlanToGithub(
+    project.githubRepo,
+    md,
+    "chore(sync): actualiza _BLUEPRINT/PLAN_DE_TRABAJO.md desde CRM"
+  );
+}
+

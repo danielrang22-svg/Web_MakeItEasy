@@ -191,6 +191,7 @@ export interface Proyecto {
   localPath?: string | null;
   driveFolderId?: string | null;
   driveFolderUrl?: string | null;
+  productionUrl?: string | null;
   desarrolladorEmail?: string | null;
   desarrolladorNombre?: string | null;
   portalToken?: string | null;

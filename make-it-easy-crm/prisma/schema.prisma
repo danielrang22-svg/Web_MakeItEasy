@@ -167,6 +167,7 @@ model Proyecto {
   localPath          String? // Local folder path when existing/created
   driveFolderId      String? // Google Drive folder ID
   driveFolderUrl     String? // Google Drive folder URL
+  productionUrl      String? // Live URL in VPS for health check
   desarrolladorEmail  String?
   desarrolladorNombre String?
   portalToken        String? @unique
