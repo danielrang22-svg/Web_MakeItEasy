@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Settings, Moon, Sun, Trash2, Download, Database, FileSpreadsheet, Users, Sparkles, Plus, Eye, EyeOff, Check, X, Pencil, Zap, AlertCircle, Lock, ShieldCheck } from "lucide-react";
 import { ConfirmDialog, Toast, Modal } from "@/components/ui/SharedUI";
+import AiBalanceBanner from "@/components/ajustes/AiBalanceBanner";
 import { useLeadsStore } from "@/lib/state/leadsStore";
 
 export default function AjustesPage() {
@@ -640,6 +641,7 @@ export default function AjustesPage() {
                             <Plus size={12} /> Nueva Conexión
                         </button>
                     </div>
+                    <AiBalanceBanner />
 
                     {aiConfigs.length === 0 && (
                         <div className="px-5 pb-5 flex items-start gap-3 p-3 bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-800/30 rounded-xl mx-5 mb-4 text-xs">
