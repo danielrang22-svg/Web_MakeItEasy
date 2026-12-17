@@ -55,6 +55,7 @@ NODE_ENV=development npm install --include=dev --no-audit --no-fund --loglevel=e
 
 echo "[deploy] Prisma generate + migrate + seed"
 npx prisma generate
+npx prisma migrate resolve --rolled-back 20261217173000_add_proyecto_production_url 2>/dev/null || true
 npx prisma migrate deploy
 if [ -f "$APP/prisma/seed.ts" ]; then
   npx tsx "$APP/prisma/seed.ts"
