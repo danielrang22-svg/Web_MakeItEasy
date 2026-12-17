@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
 import { verifyAuthRole } from '@/lib/auth';
 import { decryptSecret } from '@/lib/ai/crypto';
+import { compactAiText } from '@/lib/ai/resolveConnection';
 import prisma from '@/lib/prisma';
 import { resolveBaseUrl } from '@/lib/ai/providers';
 
@@ -91,14 +92,6 @@ Responde ÚNICAMENTE con el siguiente JSON válido. Sin texto antes ni después.
   "moduloOpcionalFee": number,
   "feeMensualIncluye": "string"
 }`;
-
-// Supported providers and their base URLs
-const PROVIDER_BASE_URLS: Record<string, string | undefined> = {
-  openai: undefined, // uses OpenAI default
-  deepseek: 'https://api.deepseek.com',
-  anthropic: undefined, // not supported via OpenAI-compat yet
-  gemini: 'https://generativelanguage.googleapis.com/v1beta/openai/',
-};
 
 export async function POST(request: NextRequest) {
   try {
@@ -211,7 +204,7 @@ El usuario ha seleccionado cotizar en **Pesos Colombianos (COP)**.
 
     const openai = new OpenAI({
       apiKey,
-      ...(baseURL ? { baseUrl: baseURL } : {}),
+      ...(baseURL ? { baseURL } : {}),
     });
     // ──────────────────────────────────────────────────────────────
 
@@ -222,17 +215,17 @@ El usuario ha seleccionado cotizar en **Pesos Colombianos (COP)**.
       userMessage = `Tengo una propuesta comercial ya generada y necesito que apliques las siguientes correcciones:
 
 CORRECCIONES A APLICAR:
-${correcciones}
+${compactAiText(String(correcciones), 4000)}
 
 PROPUESTA ANTERIOR (JSON):
-${JSON.stringify(propuestaAnterior, null, 2)}
+${JSON.stringify(propuestaAnterior)}
 
 Aplica las correcciones indicadas y devuelve el JSON completo actualizado.`;
     } else {
       userMessage = `Genera una propuesta comercial profesional basada en este brief del cliente:
 
 BRIEF DEL CLIENTE:
-${brief}`;
+${compactAiText(String(brief || ''), 12000)}`;
 
       if (leadData) {
         userMessage += `
@@ -253,8 +246,8 @@ DATOS DEL LEAD EN CRM:
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userMessage },
       ],
-      temperature: 0.7,
-      max_tokens: 3000,
+      temperature: 0.4,
+      max_tokens: 2200,
       response_format: { type: 'json_object' },
     });
 

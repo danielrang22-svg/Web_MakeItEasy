@@ -67,7 +67,7 @@ export async function POST(request: NextRequest) {
 
     const openai = new OpenAI({
       apiKey,
-      ...(baseURL ? { baseUrl: baseURL } : {})
+      ...(baseURL ? { baseURL } : {})
     });
 
     let context = "";
@@ -89,7 +89,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (tareasActuales) {
-      context += `Tareas actuales en el tablero:\n${JSON.stringify(tareasActuales, null, 2)}\n\n`;
+      context += `Tareas actuales en el tablero:\n${JSON.stringify(tareasActuales)}\n\n`;
     }
 
     if (correcciones) {
@@ -131,7 +131,8 @@ Nota: El 'milestoneIdTemp' en las tareas sirve para relacionarlas con el 'idTemp
         { role: "system", content: systemPrompt },
         { role: "user", content: context || "Genera un esquema de tareas inicial para un proyecto web básico." }
       ],
-      temperature: 0.7,
+      temperature: 0.4,
+      max_tokens: 1800,
       response_format: { type: "json_object" }
     });
 

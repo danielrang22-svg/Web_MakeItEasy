@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import OpenAI, { toFile } from "openai";
 import prisma from "@/lib/prisma";
-import { resolveActiveAiConnection } from "@/lib/ai/resolveConnection";
+import { compactAiText, resolveActiveAiConnection } from "@/lib/ai/resolveConnection";
 
 export async function POST(request: NextRequest) {
   try {
@@ -39,7 +39,8 @@ export async function POST(request: NextRequest) {
             content: `--- BRIEF ACTUAL ---\n${briefAnterior}\n\n--- CORRECCIONES SOLICITADAS ---\n${correcciones}`
           }
         ],
-        temperature: 0.7,
+        temperature: 0.3,
+        max_tokens: 1400,
       });
       return NextResponse.json({ text: completion.choices[0].message.content });
     }
@@ -160,14 +161,15 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Generar el brief a partir del texto en crudo
-    const userMessageContent: any[] = [{ type: "text", text: rawText }];
+    // Generar el brief a partir del texto en crudo compactado para ahorrar tokens
+    const compactedRawText = compactAiText(rawText, 14000);
+    const userMessageContent: any[] = [{ type: "text", text: compactedRawText }];
     if (imageParts.length > 0) {
       userMessageContent.push(...imageParts);
     }
 
     const completion = await openai.chat.completions.create({
-      model: "gpt-4o",
+      model: resolved.modelo,
       messages: [
         {
           role: "system",
@@ -178,7 +180,8 @@ export async function POST(request: NextRequest) {
           content: userMessageContent
         }
       ],
-      temperature: 0.7,
+      temperature: 0.3,
+      max_tokens: 1400,
     });
 
     const briefFinal = completion.choices[0].message.content || rawText;
