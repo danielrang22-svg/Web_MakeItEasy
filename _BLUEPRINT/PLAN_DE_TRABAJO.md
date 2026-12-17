@@ -1,5 +1,5 @@
 # Plan de Trabajo: Web_MakeItEasy
-Actualizado: 2026-12-17 13:52 | Sesión: 2026-12-17_1352_finanzas-unificadas-y-proyectos.md
+Actualizado: 2026-12-17 15:00 | Sesión: 2026-12-17_1500_fix-502-y-plan-ramas.md
 **Generado:** 2026-12-17 | **Inicio estimado:** según estado actual
 **Velocidad asumida:** [N] puntos / semana (ajustable según el equipo)
 
@@ -124,3 +124,4 @@ Sitio público de Make It Easy y CRM interno (leads, cotizaciones, proyectos y R
 | 2026-12-17 13:26 | 2026-12-17_1326_contactos-sync-leads.md | Fix: sincronización automática de Leads → Contactos y normalización de `tags` (`bugfix/contactos-sync-leads`) | — |
 | 2026-12-17 13:41 | 2026-12-17_1341_otrosi-y-export-pdf.md | Otrosí dentro de Actualizar Contrato y selector Cotización/Contrato en Exportar PDF | — |
 | 2026-12-17 13:52 | 2026-12-17_1352_finanzas-unificadas-y-proyectos.md | Finanzas unificadas (Compras + Ingresos + categorías), quitar Flujos/n8n y 3 botones Otrosí | — |
+| 2026-12-17 15:00 | 2026-12-17_1500_fix-502-y-plan-ramas.md | Fix 502 Bad Gateway (deploy desacoplado + gate HTTP 200) y sync 1-clic de rama más reciente de PLAN_DE_TRABAJO (Carnes MG 56%) | — |

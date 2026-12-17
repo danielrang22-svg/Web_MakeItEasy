@@ -124,7 +124,82 @@ export function parsePlanMarkdown(markdown: string): ParsedPhase[] {
   return phases;
 }
 
-export async function fetchPlanFromGithub(repo: string, ref?: string): Promise<string> {
+export interface PlanBranchCandidate {
+  branch: string;
+  dateIso: string;
+}
+
+export function pickMostRecentPlanBranch(candidates: PlanBranchCandidate[]): string | undefined {
+  let bestBranch: string | undefined;
+  let bestTime = -Infinity;
+
+  for (const c of candidates) {
+    if (!c.branch || !c.dateIso) continue;
+    const t = Date.parse(c.dateIso);
+    if (!Number.isNaN(t) && t > bestTime) {
+      bestTime = t;
+      bestBranch = c.branch;
+    }
+  }
+
+  return bestBranch;
+}
+
+async function resolveLatestPlanBranch(
+  repo: string,
+  headers: Record<string, string>
+): Promise<string | undefined> {
+  try {
+    const branchesRes = await fetch(
+      `https://api.github.com/repos/${repo}/branches?per_page=30`,
+      { headers, cache: "no-store" }
+    );
+    if (!branchesRes.ok) return undefined;
+    const branches = (await branchesRes.json()) as Array<{ name?: string }>;
+    if (!Array.isArray(branches) || branches.length === 0) return undefined;
+    if (branches.length === 1 && branches[0]?.name) return branches[0].name;
+
+    const checkPathOnBranches = async (planPath: string): Promise<PlanBranchCandidate[]> => {
+      const results = await Promise.all(
+        branches.map(async (b) => {
+          const name = b.name;
+          if (!name) return null;
+          try {
+            const cRes = await fetch(
+              `https://api.github.com/repos/${repo}/commits?sha=${encodeURIComponent(name)}&path=${encodeURIComponent(planPath)}&per_page=1`,
+              { headers, cache: "no-store" }
+            );
+            if (!cRes.ok) return null;
+            const commits = (await cRes.json()) as Array<{
+              commit?: { committer?: { date?: string }; author?: { date?: string } };
+            }>;
+            const dateIso =
+              commits?.[0]?.commit?.committer?.date ||
+              commits?.[0]?.commit?.author?.date ||
+              "";
+            return dateIso ? { branch: name, dateIso } : null;
+          } catch {
+            return null;
+          }
+        })
+      );
+      return results.filter((r): r is PlanBranchCandidate => r !== null);
+    };
+
+    let candidates = await checkPathOnBranches("_BLUEPRINT/PLAN_DE_TRABAJO.md");
+    if (candidates.length === 0) {
+      candidates = await checkPathOnBranches("PLAN_DE_TRABAJO.md");
+    }
+    return pickMostRecentPlanBranch(candidates);
+  } catch {
+    return undefined;
+  }
+}
+
+export async function fetchPlanWithBranchFromGithub(
+  repo: string,
+  ref?: string
+): Promise<{ markdown: string; branch?: string }> {
   const token = process.env.GITHUB_TOKEN;
   if (!token) {
     throw new Error("GITHUB_TOKEN no configurado en el servidor");
@@ -134,7 +209,9 @@ export async function fetchPlanFromGithub(repo: string, ref?: string): Promise<s
     "Authorization": `Bearer ${token}`,
     "Accept": "application/vnd.github.v3+json",
   };
-  const refQuery = ref ? `?ref=${encodeURIComponent(ref)}` : "";
+
+  const effectiveRef = ref || (await resolveLatestPlanBranch(repo, headers));
+  const refQuery = effectiveRef ? `?ref=${encodeURIComponent(effectiveRef)}` : "";
 
   let res = await fetch(`https://api.github.com/repos/${repo}/contents/_BLUEPRINT/PLAN_DE_TRABAJO.md${refQuery}`, {
     headers,
@@ -156,7 +233,15 @@ export async function fetchPlanFromGithub(repo: string, ref?: string): Promise<s
     throw new Error("Formato de respuesta de GitHub inválido o archivo vacío");
   }
 
-  return Buffer.from(json.content, "base64").toString("utf-8");
+  return {
+    markdown: Buffer.from(json.content, "base64").toString("utf-8"),
+    branch: effectiveRef,
+  };
+}
+
+export async function fetchPlanFromGithub(repo: string, ref?: string): Promise<string> {
+  const { markdown } = await fetchPlanWithBranchFromGithub(repo, ref);
+  return markdown;
 }
 
 export async function syncPlanToDb(proyectoId: string, parsedPhases: ParsedPhase[]) {

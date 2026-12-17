@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildInitialPlanMarkdown } from "../planTemplate";
-import { parsePlanMarkdown, updateExistingPlanMarkdown } from "../syncService";
+import {
+  parsePlanMarkdown,
+  pickMostRecentPlanBranch,
+  updateExistingPlanMarkdown,
+} from "../syncService";
 
 test("buildInitialPlanMarkdown generates phases parseable by syncService", () => {
   const fasesJson = JSON.stringify([
@@ -78,4 +82,14 @@ test("parsePlanMarkdown y updateExistingPlanMarkdown preservan formato Vibe Forg
   assert.ok(updated.includes("| 2 | 1.2 | Carrito WhatsApp | Enviar pedido al WhatsApp | development | 5 | Alta | - | ⬜ Pendiente |"));
   assert.ok(updated.includes("## Bitácora de cambios"));
   assert.ok(updated.includes("Normalización V1.25"));
+});
+
+test("pickMostRecentPlanBranch elige la rama activa más reciente sobre main desactualizada", () => {
+  const best = pickMostRecentPlanBranch([
+    { branch: "main", dateIso: "2026-12-17T15:00:00Z" },
+    { branch: "feat/fase-1-catalogo", dateIso: "2026-12-17T19:11:00Z" },
+    { branch: "chore/old", dateIso: "2026-12-16T10:00:00Z" },
+  ]);
+  assert.equal(best, "feat/fase-1-catalogo");
+  assert.equal(pickMostRecentPlanBranch([]), undefined);
 });
