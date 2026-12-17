@@ -87,6 +87,12 @@ export default function CotizacionesPage() {
     const [contractModalCot, setContractModalCot] = useState<Cotizacion | null>(null);
     const [contractTipo, setContractTipo] = useState<TipoDocumentoLegal>("CONTRATO_Y_NDA");
     const [contractEntidad, setContractEntidad] = useState<EntidadFirmante>("VIBRAND");
+    const [contractOrigen, setContractOrigen] = useState<"AUTOMATICO" | "CARGADO">("AUTOMATICO");
+    const [contractArchivoUrl, setContractArchivoUrl] = useState<string | null>(null);
+    const [contractCustomText, setContractCustomText] = useState("");
+    const [contractFileName, setContractFileName] = useState("");
+    const [contractYaFirmado, setContractYaFirmado] = useState(false);
+    const [isUploadingContractFile, setIsUploadingContractFile] = useState(false);
     const [contractTrm, setContractTrm] = useState("1");
     const [contractPago, setContractPago] = useState("50% de anticipo para iniciar el desarrollo y 50% contra entrega final y puesta en marcha.");
     const [generatedContractUrl, setGeneratedContractUrl] = useState<string | null>(null);
@@ -97,10 +103,37 @@ export default function CotizacionesPage() {
         setContractModalCot(cot);
         setContractTipo("CONTRATO_Y_NDA");
         setContractEntidad("VIBRAND");
+        setContractOrigen("AUTOMATICO");
+        setContractArchivoUrl(null);
+        setContractCustomText("");
+        setContractFileName("");
+        setContractYaFirmado(false);
         setContractTrm(cot.moneda === "USD" ? "4000" : "1");
         setContractPago("50% de anticipo para iniciar el desarrollo y 50% contra entrega final y puesta en marcha.");
         setGeneratedContractUrl(null);
         setCopiedContract(false);
+    }
+
+    async function handleContractFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setIsUploadingContractFile(true);
+        try {
+            const fd = new FormData();
+            fd.append("file", file);
+            const res = await fetch("/api/uploads/contratos", { method: "POST", body: fd });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || "Error al subir archivo");
+            setContractArchivoUrl(data.archivoUrl || null);
+            setContractCustomText(data.extractedText || "");
+            setContractFileName(data.fileName || file.name);
+            setToast({ message: `Archivo cargado: ${data.fileName || file.name}`, type: "success" });
+        } catch (err: unknown) {
+            setToast({ message: err instanceof Error ? err.message : "Error al cargar archivo", type: "error" });
+        } finally {
+            setIsUploadingContractFile(false);
+            e.target.value = "";
+        }
     }
 
     useEffect(() => { 
@@ -195,6 +228,10 @@ export default function CotizacionesPage() {
                     condicionesPago: contractPago,
                     tipo: contractTipo,
                     entidadFirmante: contractEntidad,
+                    origen: contractOrigen,
+                    archivoUrl: contractArchivoUrl,
+                    customContenido: contractCustomText,
+                    yaFirmado: contractOrigen === "CARGADO" ? contractYaFirmado : false,
                 }),
             });
 
@@ -984,6 +1021,68 @@ export default function CotizacionesPage() {
                                         <span>Mensual soporte: <strong className="text-white">{formatCurrency(contractModalCot.feeMensual, contractModalCot.moneda)}</strong></span>
                                     </div>
                                 </div>
+
+                                <div className="space-y-1.5">
+                                    <label className="block text-xs font-bold uppercase text-muted-foreground">¿Cómo deseas generar el contrato? *</label>
+                                    <div className="grid grid-cols-2 gap-2 text-xs">
+                                        <button
+                                            type="button"
+                                            onClick={() => setContractOrigen("AUTOMATICO")}
+                                            className={`py-2 px-3 rounded-xl font-bold border transition-all ${contractOrigen === "AUTOMATICO" ? "bg-mie-primary/15 border-mie-primary text-mie-primary" : "bg-[#1C2638] border-border text-muted-foreground"}`}
+                                        >
+                                            Crear automático
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setContractOrigen("CARGADO")}
+                                            className={`py-2 px-3 rounded-xl font-bold border transition-all ${contractOrigen === "CARGADO" ? "bg-mie-primary/15 border-mie-primary text-mie-primary" : "bg-[#1C2638] border-border text-muted-foreground"}`}
+                                        >
+                                            Cargar contrato (PDF/DOCX)
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {contractOrigen === "CARGADO" && (
+                                    <div className="p-3.5 bg-[#1C2638] border border-border rounded-2xl space-y-3">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <label className="text-xs font-bold text-white">
+                                                Sube el contrato hecho o modificado por el cliente:
+                                            </label>
+                                            <label className="px-3 py-1.5 bg-mie-secondary hover:bg-mie-secondary/90 text-white rounded-xl text-xs font-bold cursor-pointer">
+                                                {isUploadingContractFile ? "Subiendo..." : "Seleccionar PDF / DOCX / TXT"}
+                                                <input
+                                                    type="file"
+                                                    accept=".pdf,.docx,.txt"
+                                                    onChange={handleContractFileUpload}
+                                                    className="hidden"
+                                                />
+                                            </label>
+                                        </div>
+                                        {contractFileName && (
+                                            <p className="text-[11px] text-emerald-400 font-semibold">
+                                                Archivo listo: {contractFileName}
+                                            </p>
+                                        )}
+                                        {!contractArchivoUrl && (
+                                            <textarea
+                                                rows={4}
+                                                value={contractCustomText}
+                                                onChange={(e) => setContractCustomText(e.target.value)}
+                                                placeholder="O pega/edita aquí el texto del contrato..."
+                                                className="w-full px-3 py-2 bg-background border border-border rounded-xl text-xs text-foreground outline-none"
+                                            />
+                                        )}
+                                        <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+                                            <input
+                                                type="checkbox"
+                                                checked={contractYaFirmado}
+                                                onChange={(e) => setContractYaFirmado(e.target.checked)}
+                                                className="rounded border-border"
+                                            />
+                                            Este contrato ya viene firmado por el cliente
+                                        </label>
+                                    </div>
+                                )}
 
                                 <div className="space-y-1.5">
                                     <label className="block text-xs font-bold uppercase text-muted-foreground">Entidad que contrata y firma *</label>

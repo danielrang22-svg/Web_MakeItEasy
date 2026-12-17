@@ -247,6 +247,9 @@ export interface Contrato {
   proyectoId: string | null;
   tipo?: "CONTRATO_Y_NDA" | "CONTRATO" | "NDA";
   entidadFirmante?: "VIBRAND" | "MAKE_IT_EASY";
+  origen?: "AUTOMATICO" | "CARGADO" | "AJUSTADO";
+  version?: number;
+  archivoUrl?: string | null;
   estado: "PENDIENTE" | "FIRMADO";
   trmAplicada: number;
   condicionesPago: string | null;

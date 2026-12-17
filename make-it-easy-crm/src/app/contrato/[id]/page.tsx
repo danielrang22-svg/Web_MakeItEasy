@@ -183,6 +183,30 @@ export default function ContratoClientePage({ params }: { params: Promise<{ id: 
             </div>
           </div>
 
+          {/* Uploaded PDF Viewer if contract was uploaded as PDF */}
+          {contrato.archivoUrl && (
+            <div className="space-y-3 no-print">
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-gray-200 p-3 rounded-xl">
+                <p className="text-xs font-sans font-bold text-[#1A365D]">
+                  Documento PDF adjunto (v{contrato.version || 1})
+                </p>
+                <a
+                  href={contrato.archivoUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3 py-1.5 bg-[#1A365D] text-white rounded-lg text-xs font-sans font-bold hover:opacity-90"
+                >
+                  Abrir / Descargar PDF
+                </a>
+              </div>
+              <iframe
+                src={contrato.archivoUrl}
+                title="Documento de Contrato"
+                className="w-full h-[520px] rounded-2xl border border-gray-200 bg-gray-50"
+              />
+            </div>
+          )}
+
           {/* Render Contract Content (markdown representation) */}
           <div className="prose max-w-none text-[#2D3748] font-sans">
             {contrato.contenidoPlantilla.split("\n").map((line, idx) => {

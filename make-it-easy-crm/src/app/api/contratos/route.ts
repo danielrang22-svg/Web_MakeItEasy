@@ -46,12 +46,23 @@ export async function POST(request: NextRequest) {
     if (!auth) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 
     const body = await request.json();
-    const { cotizacionId, trmAplicada, condicionesPago, tipo, entidadFirmante } = body;
+    const {
+      cotizacionId,
+      trmAplicada,
+      condicionesPago,
+      tipo,
+      entidadFirmante,
+      origen,
+      archivoUrl,
+      customContenido,
+      yaFirmado,
+    } = body;
 
     const validTipos: TipoDocumentoLegal[] = ["CONTRATO_Y_NDA", "CONTRATO", "NDA"];
     const validEntidades: EntidadFirmante[] = ["VIBRAND", "MAKE_IT_EASY"];
     const docTipo: TipoDocumentoLegal = validTipos.includes(tipo) ? tipo : "CONTRATO_Y_NDA";
     const docEntidad: EntidadFirmante = validEntidades.includes(entidadFirmante) ? entidadFirmante : "VIBRAND";
+    const docOrigen = origen === "CARGADO" ? "CARGADO" : "AUTOMATICO";
 
     if (!cotizacionId) {
       return NextResponse.json({ error: "Falta cotizacionId" }, { status: 400 });
@@ -73,22 +84,26 @@ export async function POST(request: NextRequest) {
 
     const trmNum = Number(trmAplicada) || 1.0;
 
-    // Generate contract content
-    const contenidoPlantilla = generateStandardContract({
-      codigo: cotizacion.codigo,
-      empresaNombre: cotizacion.empresaNombre,
-      contactoNombre: cotizacion.contactoNombre,
-      tituloPropuesta: cotizacion.tituloPropuesta,
-      totalProyectoCore: cotizacion.totalProyectoCore,
-      feeMensual: cotizacion.feeMensual,
-      feeMensualIncluye: cotizacion.feeMensualIncluye,
-      moneda: cotizacion.moneda,
-      trmAplicada: trmNum,
-      condicionesPago: condicionesPago,
-      fasesJson: cotizacion.fasesJson,
-      tipo: docTipo,
-      entidadFirmante: docEntidad,
-    });
+    const contenidoPlantilla =
+      docOrigen === "CARGADO" && typeof customContenido === "string" && customContenido.trim().length > 0
+        ? customContenido.trim()
+        : docOrigen === "CARGADO" && archivoUrl
+          ? `# CONTRATO CARGADO (${cotizacion.codigo})\n\nDocumento PDF adjunto para revisión y firma electrónica de **${cotizacion.empresaNombre}**.`
+          : generateStandardContract({
+              codigo: cotizacion.codigo,
+              empresaNombre: cotizacion.empresaNombre,
+              contactoNombre: cotizacion.contactoNombre,
+              tituloPropuesta: cotizacion.tituloPropuesta,
+              totalProyectoCore: cotizacion.totalProyectoCore,
+              feeMensual: cotizacion.feeMensual,
+              feeMensualIncluye: cotizacion.feeMensualIncluye,
+              moneda: cotizacion.moneda,
+              trmAplicada: trmNum,
+              condicionesPago: condicionesPago,
+              fasesJson: cotizacion.fasesJson,
+              tipo: docTipo,
+              entidadFirmante: docEntidad,
+            });
 
     // Create the contract in DB
     const contrato = await prisma.contrato.create({
@@ -97,7 +112,12 @@ export async function POST(request: NextRequest) {
         proyectoId: proyecto?.id || null,
         tipo: docTipo,
         entidadFirmante: docEntidad,
-        estado: "PENDIENTE",
+        origen: docOrigen,
+        version: 1,
+        archivoUrl: typeof archivoUrl === "string" && archivoUrl.startsWith("/api/uploads/contratos/") ? archivoUrl : null,
+        estado: yaFirmado ? "FIRMADO" : "PENDIENTE",
+        fechaFirma: yaFirmado ? new Date() : null,
+        nombreFirmante: yaFirmado ? cotizacion.contactoNombre : null,
         trmAplicada: trmNum,
         condicionesPago: condicionesPago || "",
         contenidoPlantilla,
