@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildInitialPlanMarkdown } from "../planTemplate";
-import { parsePlanMarkdown } from "../syncService";
+import { parsePlanMarkdown, updateExistingPlanMarkdown } from "../syncService";
 
 test("buildInitialPlanMarkdown generates phases parseable by syncService", () => {
   const fasesJson = JSON.stringify([
@@ -32,4 +32,39 @@ test("buildInitialPlanMarkdown falls back to default phase when fasesJson is emp
   const phases = parsePlanMarkdown(md);
   assert.equal(phases.length, 1);
   assert.equal(phases[0].tasks[0].code, "1.1");
+});
+
+test("parsePlanMarkdown y updateExistingPlanMarkdown preservan formato Vibe Forge y Bitácora", () => {
+  const sample = `# Plan de Trabajo — Carnes MG
+## FASE 0: Estructura Vibe Forge y Diseño
+**Objetivo:** Gobernanza
+
+| | ID Tarea | Título | Descripción | Módulo | Puntos | Prioridad | Fecha | Estado |
+|---|---|---|---|---|---|---|---|---|
+| | 0.1 | Estructura Vibe Forge | Setup inicial | Setup | 3 | Alta | 2026-12-17 | ✅ Completada |
+
+## FASE 1: Página web
+**Objetivo:** Tienda online
+
+| | ID Tarea | Título | Descripción | Módulo | Puntos | Prioridad | Fecha | Estado |
+|---|---|---|---|---|---|---|---|---|
+| | 1.1 | Buscador de cortes | Buscador | Development | 3 | Alta | - | 🔄 En progreso |
+
+## Bitácora de cambios
+| Fecha | Sesión | Cambio / ajuste | Tareas afectadas |
+|---|---|---|---|
+| 2026-12-17 | inicio | Normalización V1.25 | — |`;
+
+  const phases = parsePlanMarkdown(sample);
+  assert.equal(phases.length, 2);
+  assert.equal(phases[0].tasks[0].code, "0.1");
+  assert.equal(phases[0].tasks[0].status, "COMPLETADO");
+  assert.equal(phases[1].tasks[0].status, "EN_PROGRESO");
+
+  const updated = updateExistingPlanMarkdown(sample, [
+    { titulo: "Buscador de cortes", estado: "COMPLETADO", etiquetas: JSON.stringify(["Plan: 1.1"]) },
+  ]);
+  assert.ok(updated.includes("✅ Completada"));
+  assert.ok(updated.includes("## Bitácora de cambios"));
+  assert.ok(updated.includes("Normalización V1.25"));
 });
