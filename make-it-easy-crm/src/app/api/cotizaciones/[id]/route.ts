@@ -59,6 +59,11 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
     const stageByCotizacionEstado: Record<string, string> = {
       ENVIADA_CLIENTE: "PROPUESTA",
       APROBADA_CLIENTE: "ACEPTADO",
+      ACEPTADO: "ACEPTADO",
+      EN_DESARROLLO: "EN_DESARROLLO",
+      EN_REVISION: "EN_REVISION",
+      GANADO: "GANADO",
+      COMPLETADO: "COMPLETADO",
       RECHAZADA_CLIENTE: "PERDIDO",
     };
     const nextEtapa = body.estado ? stageByCotizacionEstado[body.estado] : undefined;

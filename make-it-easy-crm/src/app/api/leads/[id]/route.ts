@@ -57,7 +57,32 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
       where: { id },
       data: data,
     });
-    
+
+    // Bidirectional Pipeline -> Cotización sync
+    if (etapa !== undefined) {
+      const cotizacionEstadoByEtapa: Record<string, string> = {
+        PROPUESTA: "ENVIADA_CLIENTE",
+        ACEPTADO: "ACEPTADO",
+        EN_DESARROLLO: "EN_DESARROLLO",
+        EN_REVISION: "EN_REVISION",
+        GANADO: "GANADO",
+        COMPLETADO: "COMPLETADO",
+        PERDIDO: "RECHAZADA_CLIENTE",
+      };
+      const syncedEstado = cotizacionEstadoByEtapa[etapa];
+      if (syncedEstado) {
+        await prisma.cotizacion.updateMany({
+          where: {
+            OR: [
+              { leadId: updatedLead.id },
+              ...(updatedLead.empresa ? [{ leadId: null, empresaNombre: updatedLead.empresa }] : []),
+            ],
+          },
+          data: { estado: syncedEstado },
+        });
+      }
+    }
+
     auditLog("UPDATE", id, auth.email);
     
     return NextResponse.json(updatedLead);
