@@ -40,32 +40,67 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
       const phases = parsePlanMarkdown(body.markdown);
       if (phases.length === 0) {
         return NextResponse.json(
-          { error: "No se encontraron fases ni tareas válidas en el archivo PLAN_DE_TRABAJO.md seleccionado." },
+          { error: "No se encontraron fases ni tareas válidas en el archivo _BLUEPRINT/PLAN_DE_TRABAJO.md." },
           { status: 400 }
         );
       }
+
+      const incomingLocalPath =
+        typeof body.localPath === "string" && body.localPath.trim() ? body.localPath.trim() : null;
+      if (incomingLocalPath && incomingLocalPath !== project.localPath) {
+        await prisma.proyecto.update({
+          where: { id: project.id },
+          data: { localPath: incomingLocalPath },
+        });
+      }
+
+      const requestedBranch =
+        typeof body.branch === "string" && body.branch.trim() ? body.branch.trim() : undefined;
       const result = await syncPlanToDb(project.id, phases);
       let githubSynced = false;
+      let githubUnchanged = false;
+      let committedBranch = requestedBranch;
+
       if (project.githubRepo) {
         try {
-          await commitPlanToGithub(
+          const ghRes = await commitPlanToGithub(
             project.githubRepo,
             body.markdown,
-            "chore(sync): actualiza _BLUEPRINT/PLAN_DE_TRABAJO.md desde carpeta local"
+            "chore(sync): actualiza _BLUEPRINT/PLAN_DE_TRABAJO.md desde carpeta local",
+            requestedBranch
           );
-          githubSynced = true;
+          githubSynced = ghRes.success;
+          githubUnchanged = Boolean(ghRes.unchanged);
+          committedBranch = ghRes.branch || requestedBranch;
         } catch (ghErr) {
           console.warn("[sync-plan] No se pudo subir plan local a GitHub:", ghErr);
         }
       }
-      await recordProjectEvent({
-        proyectoId: project.id,
-        autorNombre: auth.nombre,
-        autorEmail: auth.email,
-        entrada: `PLAN_DE_TRABAJO.md sincronizado desde carpeta local (${result.phasesSynced} fases, ${result.tasksSynced} tareas${githubSynced ? ", actualizado en GitHub" : ""}).`,
-        webhookEvent: "proyecto.plan_local_synced",
+
+      if (!body.silent || (githubSynced && !githubUnchanged)) {
+        await recordProjectEvent({
+          proyectoId: project.id,
+          autorNombre: auth.nombre,
+          autorEmail: auth.email,
+          entrada: `_BLUEPRINT/PLAN_DE_TRABAJO.md sincronizado desde carpeta local (${result.phasesSynced} fases, ${result.tasksSynced} tareas${
+            githubSynced
+              ? githubUnchanged
+                ? ", GitHub ya al día"
+                : `, actualizado en GitHub${committedBranch ? ` [${committedBranch}]` : ""}`
+              : ""
+          }).`,
+          webhookEvent: "proyecto.plan_local_synced",
+        });
+      }
+
+      return NextResponse.json({
+        ...result,
+        source: "local",
+        branch: committedBranch,
+        localPath: incomingLocalPath || project.localPath,
+        githubSynced,
+        githubUnchanged,
       });
-      return NextResponse.json({ ...result, source: "local", githubSynced });
     }
 
     if (!project.githubRepo) {
