@@ -466,14 +466,29 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                             </button>
                         )}
                         {proyecto.localPath ? (
-                            <a
-                                href={`vscode://file/${proyecto.localPath.replace(/\\/g, "/")}`}
-                                className="text-[11px] font-semibold text-emerald-500 hover:underline flex items-center gap-1 truncate"
-                                title={proyecto.localPath}
-                            >
-                                <FolderOpen size={12} className="shrink-0" />
-                                <span className="truncate">{proyecto.localPath}</span>
-                            </a>
+                            <div className="flex items-center gap-1.5">
+                                <a
+                                    href={`vscode://file/${proyecto.localPath.replace(/\\/g, "/")}`}
+                                    className="text-[11px] font-semibold text-emerald-500 hover:underline flex items-center gap-1 truncate min-w-0"
+                                    title={proyecto.localPath}
+                                >
+                                    <FolderOpen size={12} className="shrink-0" />
+                                    <span className="truncate">{proyecto.localPath}</span>
+                                </a>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const cmd = proyecto.githubRepo
+                                            ? `git clone https://github.com/${proyecto.githubRepo}.git "${proyecto.localPath}"`
+                                            : `mkdir "${proyecto.localPath}"`;
+                                        navigator.clipboard.writeText(cmd);
+                                    }}
+                                    className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 font-bold shrink-0"
+                                    title="Copiar comando para crear/clonar esta carpeta en tu PC"
+                                >
+                                    Copiar cmd
+                                </button>
+                            </div>
                         ) : (
                             <button
                                 type="button"
