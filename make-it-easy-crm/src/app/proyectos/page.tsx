@@ -39,12 +39,64 @@ export default function ProyectosPage() {
     const [viewContext, setViewContext] = useState<"activos" | "historial">("activos");
     const [deletingProyecto, setDeletingProyecto] = useState<Proyecto | null>(null);
     const [toast, setToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
+    const [onlyShared, setOnlyShared] = useState(false);
+    const [currentUser, setCurrentUser] = useState<{ email: string; nombre: string; role: string } | null>(null);
+    const [cristianDelegated, setCristianDelegated] = useState(false);
+    const [delegationBusy, setDelegationBusy] = useState(false);
+
+    const loadDelegationState = async () => {
+        try {
+            const res = await fetch("/api/proyectos/delegacion", { cache: "no-store" });
+            if (!res.ok) return;
+            const json = await res.json();
+            if (json.currentUser) setCurrentUser(json.currentUser);
+            const active = Array.isArray(json.delegaciones) && json.delegaciones.some(
+                (d: { delegadoEmail: string; activo: boolean }) =>
+                    d.activo && d.delegadoEmail.toLowerCase() === "cristian.makeiteasy@gmail.com"
+            );
+            setCristianDelegated(active);
+        } catch {
+            // ignore
+        }
+    };
 
     useEffect(() => {
         loadProyectos();
         loadOrdenes();
         loadCotizaciones();
+        void loadDelegationState();
     }, [loadProyectos, loadOrdenes, loadCotizaciones]);
+
+    const handleToggleDelegation = async (activate: boolean) => {
+        setDelegationBusy(true);
+        try {
+            const res = await fetch("/api/proyectos/delegacion", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    delegadoEmail: "cristian.makeiteasy@gmail.com",
+                    activo: activate,
+                    motivo: "Vacaciones / Reemplazo",
+                }),
+            });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(json.error || "Error actualizando delegación");
+            setCristianDelegated(activate);
+            setToast({
+                message: activate
+                    ? "Acceso de editor otorgado a Cristian en todos tus proyectos."
+                    : "Acceso delegado revocado. Cristian vuelve a solo lectura en tus proyectos.",
+                type: "success",
+            });
+        } catch (e: unknown) {
+            setToast({
+                message: e instanceof Error ? e.message : "Error actualizando acceso",
+                type: "error",
+            });
+        } finally {
+            setDelegationBusy(false);
+        }
+    };
 
     // Unique clients list
     const clientesUnicos = useMemo(() => {
@@ -56,7 +108,13 @@ export default function ProyectosPage() {
         const map = new Map<string, string>();
         proyectos.forEach((p) => {
             if (p.desarrolladorEmail) {
-                map.set(p.desarrolladorEmail, p.desarrolladorNombre || p.desarrolladorEmail);
+                const emails = p.desarrolladorEmail.split(",").map((s) => s.trim()).filter(Boolean);
+                const nombres = (p.desarrolladorNombre || "").split(",").map((s) => s.trim());
+                emails.forEach((email, idx) => {
+                    if (!map.has(email.toLowerCase())) {
+                        map.set(email.toLowerCase(), nombres[idx] || email);
+                    }
+                });
             }
         });
         return Array.from(map.entries()).map(([email, nombre]) => ({ email, nombre }));
@@ -81,7 +139,23 @@ export default function ProyectosPage() {
 
         if (filterEstado) list = list.filter(p => p.estado === filterEstado);
         if (filterCliente) list = list.filter(p => p.clienteNombre === filterCliente);
-        if (filterDev) list = list.filter(p => p.desarrolladorEmail === filterDev);
+        if (filterDev) {
+            const devNorm = filterDev.toLowerCase();
+            list = list.filter(p =>
+                (p.desarrolladorEmail || "")
+                    .split(",")
+                    .map((s) => s.trim().toLowerCase())
+                    .includes(devNorm)
+            );
+        }
+        if (onlyShared) {
+            list = list.filter(p =>
+                (p.desarrolladorEmail || "")
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean).length > 1
+            );
+        }
         
         list.sort((a, b) => {
             let cmp = 0;
@@ -91,7 +165,7 @@ export default function ProyectosPage() {
             return sortDir === "asc" ? cmp : -cmp;
         });
         return list;
-    }, [proyectos, searchQuery, filterEstado, filterCliente, filterDev, sortField, sortDir, ordenes, viewContext]);
+    }, [proyectos, searchQuery, filterEstado, filterCliente, filterDev, sortField, sortDir, ordenes, viewContext, onlyShared]);
 
     const getFlowStats = (proyectoId: string) => {
         let activos = 0; let pausados = 0; let errores = 0;
@@ -131,7 +205,29 @@ export default function ProyectosPage() {
                     <p className="text-muted-foreground text-sm mt-1">{filtered.length} proyectos en esta vista</p>
                 </div>
                 
-                <div className="flex bg-muted p-1 rounded-xl w-full sm:w-auto">
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                    {currentUser?.role === "admin" && (
+                        cristianDelegated ? (
+                            <button
+                                type="button"
+                                disabled={delegationBusy}
+                                onClick={() => void handleToggleDelegation(false)}
+                                className="px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 hover:bg-amber-500/25 transition-all"
+                            >
+                                {delegationBusy ? "Actualizando..." : "✈️ Vacaciones activas (Cristian Editor) • Revocar"}
+                            </button>
+                        ) : (
+                            <button
+                                type="button"
+                                disabled={delegationBusy}
+                                onClick={() => void handleToggleDelegation(true)}
+                                className="px-3 py-2 rounded-xl text-xs font-bold bg-card border border-border hover:border-mie-primary text-foreground transition-all"
+                            >
+                                {delegationBusy ? "Activando..." : "✈️ Dar acceso editor a Cristian (Vacaciones)"}
+                            </button>
+                        )
+                    )}
+                    <div className="flex bg-muted p-1 rounded-xl w-full sm:w-auto">
                     <button 
                         onClick={() => setViewContext("activos")} 
                         className={`flex-1 sm:flex-initial px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all ${viewContext === "activos" ? "bg-card shadow-sm text-mie-primary" : "text-muted-foreground hover:text-foreground"}`}
@@ -144,6 +240,7 @@ export default function ProyectosPage() {
                     >
                         Soporte & Mantenimiento
                     </button>
+                    </div>
                 </div>
             </div>
 
@@ -195,6 +292,17 @@ export default function ProyectosPage() {
                         {devsUnicos.map(d => <option key={d.email} value={d.email}>{d.nombre}</option>)}
                     </select>
                 )}
+                <button
+                    type="button"
+                    onClick={() => setOnlyShared((v) => !v)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold ring-1 transition-all ${
+                        onlyShared
+                            ? "bg-mie-primary/15 text-mie-primary ring-mie-primary"
+                            : "bg-card text-muted-foreground ring-border hover:text-foreground"
+                    }`}
+                >
+                    🤝 Compartidos
+                </button>
                 <div className="relative ml-auto" onClick={e => e.stopPropagation()}>
                     <button
                         onClick={() => setShowSortMenu(s => !s)}
@@ -250,9 +358,28 @@ export default function ProyectosPage() {
                                 </div>
                                 
                                 <h3 className="font-bold text-lg mb-1 leading-tight line-clamp-2">{proyecto.titulo}</h3>
-                                <p className="text-sm font-medium text-muted-foreground flex items-center gap-1 mb-4">
+                                <p className="text-sm font-medium text-muted-foreground flex items-center gap-1 mb-2">
                                     <Package size={14} /> {proyecto.clienteNombre}
                                 </p>
+                                {(proyecto.isShared || proyecto.canEdit === false || proyecto.accessMode === "delegated") && (
+                                    <div className="flex flex-wrap gap-1.5 mb-3">
+                                        {proyecto.isShared && (
+                                            <span className="px-2 py-0.5 rounded-md bg-mie-primary/15 text-mie-primary text-[10px] font-bold">
+                                                🤝 Compartido
+                                            </span>
+                                        )}
+                                        {proyecto.canEdit === false && (
+                                            <span className="px-2 py-0.5 rounded-md bg-muted text-muted-foreground text-[10px] font-bold">
+                                                👁️ Solo lectura
+                                            </span>
+                                        )}
+                                        {proyecto.accessMode === "delegated" && (
+                                            <span className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 text-[10px] font-bold">
+                                                ✈️ Editor delegado
+                                            </span>
+                                        )}
+                                    </div>
+                                )}
                                 
                                 <div className="grid grid-cols-2 gap-2 mb-4 text-xs">
                                     <div className="bg-muted/50 p-2 rounded-xl">

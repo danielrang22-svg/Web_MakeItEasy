@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { verifyAuthRole } from '@/lib/auth';
 import { exportProjectPlanToGithub } from '@/lib/github/syncService';
+import { canUserEditProyecto } from '@/lib/proyectoAccess';
 
 // GET /api/tareas?proyectoId=xxx
 export async function GET(request: NextRequest) {
@@ -59,6 +60,14 @@ export async function POST(request: NextRequest) {
 
     if (!proyectoId || !titulo) {
       return NextResponse.json({ error: 'proyectoId y titulo son requeridos' }, { status: 400 });
+    }
+
+    const canEdit = await canUserEditProyecto(proyectoId, auth.email, auth.role);
+    if (!canEdit) {
+      return NextResponse.json(
+        { error: 'Solo tienes permiso de lectura en este proyecto.' },
+        { status: 403 }
+      );
     }
 
     const safeOrigen =

@@ -398,6 +398,15 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                 </div>
             )}
 
+            {proyecto.canEdit === false && (
+                <div className="mb-5 flex items-center gap-3 p-3.5 rounded-2xl bg-muted/50 ring-1 ring-border text-xs">
+                    <Eye size={16} className="text-muted-foreground shrink-0" />
+                    <span className="text-muted-foreground">
+                        <strong className="text-foreground">Modo solo lectura:</strong> puedes revisar el avance y código de este proyecto, pero solo Daniel/admin o un desarrollador asignado/delegado puede editarlo.
+                    </span>
+                </div>
+            )}
+
             {/* === BANNER: En Revisión — Esperando aceptación del cliente === */}
             {proyecto.estado === EstadoProyecto.EN_REVISION && (
                 <div className="mb-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 p-4 rounded-2xl bg-blue-50 dark:bg-blue-900/20 ring-1 ring-blue-300 dark:ring-blue-700">
@@ -920,35 +929,59 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
 
                 {/* Right Side (1 column) */}
                 <div className="space-y-6">
-                    {/* Developer Assignment */}
+                    {/* Developer Assignment (Multi-select for shared projects) */}
                     <div className="bg-card ring-1 ring-border rounded-3xl p-5 shadow-sm">
                         <h3 className="font-bold text-sm mb-2.5 flex items-center gap-2">
-                            <ShieldCheck size={16} className="text-mie-primary" /> Desarrollador asignado
+                            <ShieldCheck size={16} className="text-mie-primary" /> Desarrolladores asignados
                         </h3>
-                        <select
-                            value={proyecto.desarrolladorEmail || ""}
-                            onChange={async (e) => {
-                                const email = e.target.value;
-                                const member = equipo.find((u) => u.email === email);
-                                try {
-                                    await updateProyecto(proyecto.id, {
-                                        desarrolladorEmail: email || null,
-                                        desarrolladorNombre: member ? member.nombre : null,
-                                    });
-                                    setToast({ message: member ? `Asignado a ${member.nombre}` : "Asignación removida", type: "success" });
-                                } catch {
-                                    setToast({ message: "Error al asignar desarrollador", type: "error" });
-                                }
-                            }}
-                            className="w-full px-3 py-2 bg-muted/40 border border-border rounded-xl text-xs outline-none focus:ring-2 focus:ring-mie-primary"
-                        >
-                            <option value="">Sin asignar</option>
-                            {equipo.map((u) => (
-                                <option key={u.id} value={u.email}>
-                                    {u.nombre} ({u.cargo || u.rol})
-                                </option>
-                            ))}
-                        </select>
+                        <p className="text-[11px] text-muted-foreground mb-3">
+                            Selecciona uno o varios (ej. Daniel + Cristian) para trabajar este proyecto en conjunto.
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                            {equipo.map((u) => {
+                                const currentEmails = (proyecto.desarrolladorEmail || "")
+                                    .split(",")
+                                    .map((s) => s.trim().toLowerCase())
+                                    .filter(Boolean);
+                                const selected = currentEmails.includes(u.email.toLowerCase());
+                                return (
+                                    <button
+                                        key={u.id}
+                                        type="button"
+                                        disabled={proyecto.canEdit === false}
+                                        onClick={async () => {
+                                            const nextEmails = selected
+                                                ? currentEmails.filter((e) => e !== u.email.toLowerCase())
+                                                : [...currentEmails, u.email.toLowerCase()];
+                                            const nextNames = equipo
+                                                .filter((m) => nextEmails.includes(m.email.toLowerCase()))
+                                                .map((m) => m.nombre);
+                                            try {
+                                                await updateProyecto(proyecto.id, {
+                                                    desarrolladorEmail: nextEmails.length > 0 ? nextEmails.join(", ") : null,
+                                                    desarrolladorNombre: nextNames.length > 0 ? nextNames.join(", ") : null,
+                                                });
+                                                setToast({
+                                                    message: nextNames.length > 0
+                                                        ? `Asignado a: ${nextNames.join(", ")}`
+                                                        : "Asignación removida",
+                                                    type: "success",
+                                                });
+                                            } catch {
+                                                setToast({ message: "No tienes permiso para cambiar responsables", type: "error" });
+                                            }
+                                        }}
+                                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all disabled:opacity-50 ${
+                                            selected
+                                                ? "bg-mie-primary/15 border-mie-primary text-mie-primary"
+                                                : "bg-muted/40 border-border text-muted-foreground hover:text-foreground"
+                                        }`}
+                                    >
+                                        {selected ? "✓ " : ""}{u.nombre}
+                                    </button>
+                                );
+                            })}
+                        </div>
                     </div>
 
                     {/* Milestones Panel */}

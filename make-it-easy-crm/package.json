@@ -7,7 +7,7 @@
         "build": "next build",
         "start": "next start -p 3005",
         "lint": "eslint",
-        "test": "tsx --test src/lib/radar/__tests__/radar.test.ts src/lib/radar/__tests__/siteScan.test.ts src/lib/radar/__tests__/osm.test.ts src/lib/radar/__tests__/whatsapp.test.ts src/lib/radar/__tests__/audit.test.ts src/lib/radar/__tests__/places.test.ts src/lib/radar/__tests__/prospect.test.ts src/lib/reportes/__tests__/portal.test.ts src/lib/github/__tests__/planTemplate.test.ts src/lib/utils/__tests__/contratoTemplate.test.ts src/lib/drive/__tests__/googleDrive.test.ts src/lib/__tests__/email.test.ts src/lib/contactos/__tests__/syncFromLeads.test.ts",
+        "test": "tsx --test src/lib/radar/__tests__/radar.test.ts src/lib/radar/__tests__/siteScan.test.ts src/lib/radar/__tests__/osm.test.ts src/lib/radar/__tests__/whatsapp.test.ts src/lib/radar/__tests__/audit.test.ts src/lib/radar/__tests__/places.test.ts src/lib/radar/__tests__/prospect.test.ts src/lib/reportes/__tests__/portal.test.ts src/lib/github/__tests__/planTemplate.test.ts src/lib/utils/__tests__/contratoTemplate.test.ts src/lib/drive/__tests__/googleDrive.test.ts src/lib/__tests__/email.test.ts src/lib/__tests__/proyectoAccess.test.ts src/lib/contactos/__tests__/syncFromLeads.test.ts",
         "seed": "dotenv -e .env -- tsx prisma/seed.ts"
     },
     "dependencies": {
