@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { PrismaClient } from "@prisma/client";
 import OpenAI, { toFile } from "openai";
-
-const prisma = new PrismaClient();
+import prisma from "@/lib/prisma";
+import { resolveActiveAiConnection } from "@/lib/ai/resolveConnection";
 
 export async function POST(request: NextRequest) {
   try {
@@ -16,21 +15,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Faltan datos (archivos, notas o correcciones)." }, { status: 400 });
     }
 
-    // Obtener API Key de OpenAI
-    const aiConn = await prisma.aiConnection.findFirst({
-      where: { proveedor: "openai" }
-    });
-
-    if (!aiConn?.apiKey) {
-      return NextResponse.json({ error: "No hay una API Key de OpenAI configurada." }, { status: 500 });
+    const resolved = await resolveActiveAiConnection();
+    if (!resolved) {
+      return NextResponse.json({ error: "No hay una API Key de IA configurada en Ajustes -> Agente IA." }, { status: 500 });
     }
 
-    const openai = new OpenAI({ apiKey: aiConn.apiKey });
+    const openai = new OpenAI({
+      apiKey: resolved.apiKey,
+      ...(resolved.baseURL ? { baseURL: resolved.baseURL } : {}),
+    });
 
     // FLUJO 2: Corrección de un Brief existente
     if (correcciones && briefAnterior) {
       const completion = await openai.chat.completions.create({
-        model: "gpt-4o",
+        model: resolved.modelo,
         messages: [
           {
             role: "system",

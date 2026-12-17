@@ -124,13 +124,11 @@ export async function POST(request: NextRequest) {
     const systemPromptBase = activeAgent?.systemPrompt || SYSTEM_PROMPT;
 
     if (!apiKey) {
-      const fallbackConnection = await prisma.aiConnection.findFirst({
-        where: { proveedor: "openai" }
-      });
+      const fallbackConnection = await prisma.aiConnection.findFirst();
       if (fallbackConnection?.apiKey) {
         apiKey = fallbackConnection.apiKey;
         modelo = fallbackConnection.modelo || modelo;
-        baseURL = fallbackConnection.baseUrl ? resolveBaseUrl(fallbackConnection.proveedor, fallbackConnection.baseUrl) : baseURL;
+        baseURL = resolveBaseUrl(fallbackConnection.proveedor, fallbackConnection.baseUrl);
       } else {
         apiKey = process.env.OPENAI_API_KEY;
       }

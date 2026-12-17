@@ -37,13 +37,11 @@ export async function POST(request: NextRequest) {
     const systemPromptBase = activeAgent?.systemPrompt;
 
     if (!apiKey) {
-      const aiConn = await prisma.aiConnection.findFirst({
-        where: { proveedor: "openai" }
-      });
+      const aiConn = await prisma.aiConnection.findFirst();
       apiKey = aiConn?.apiKey || process.env.OPENAI_API_KEY;
       if (aiConn) {
         modelo = aiConn.modelo || modelo;
-        baseURL = aiConn.baseUrl ? resolveBaseUrl(aiConn.proveedor, aiConn.baseUrl) : baseURL;
+        baseURL = resolveBaseUrl(aiConn.proveedor, aiConn.baseUrl);
       }
     }
 
