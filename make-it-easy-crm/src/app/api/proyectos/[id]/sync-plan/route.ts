@@ -35,6 +35,25 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
       return NextResponse.json({ error: "Proyecto no encontrado" }, { status: 404 });
     }
 
+    if (typeof body.markdown === "string" && body.markdown.trim()) {
+      const phases = parsePlanMarkdown(body.markdown);
+      if (phases.length === 0) {
+        return NextResponse.json(
+          { error: "No se encontraron fases ni tareas válidas en el archivo PLAN_DE_TRABAJO.md seleccionado." },
+          { status: 400 }
+        );
+      }
+      const result = await syncPlanToDb(project.id, phases);
+      await recordProjectEvent({
+        proyectoId: project.id,
+        autorNombre: auth.nombre,
+        autorEmail: auth.email,
+        entrada: `PLAN_DE_TRABAJO.md sincronizado desde carpeta local (${result.phasesSynced} fases, ${result.tasksSynced} tareas).`,
+        webhookEvent: "proyecto.plan_local_synced",
+      });
+      return NextResponse.json({ ...result, source: "local" });
+    }
+
     if (!project.githubRepo) {
       return NextResponse.json({ error: "Este proyecto no tiene un repositorio de GitHub vinculado" }, { status: 400 });
     }
@@ -63,7 +82,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
 
     let markdown: string;
     try {
-      markdown = await fetchPlanFromGithub(project.githubRepo);
+      markdown = await fetchPlanFromGithub(project.githubRepo, typeof body.branch === "string" ? body.branch : undefined);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "No se encontró _BLUEPRINT/PLAN_DE_TRABAJO.md";
       if (msg.includes("No se pudo encontrar el plan de trabajo")) {
