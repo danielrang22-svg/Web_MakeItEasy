@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { decryptSecret } from "@/lib/ai/crypto";
 
 const PROVIDER_BASE_URLS: Record<string, string | undefined> = {
   openai: undefined,
@@ -39,15 +40,17 @@ export async function resolveActiveAiConnection(
     include: { conexion: true },
   });
 
+  const activeKey = decryptSecret(activeAgent?.conexion?.apiKey);
   const conn =
-    (activeAgent?.conexion && !isPlaceholderApiKey(activeAgent.conexion.apiKey)
+    (activeAgent?.conexion && activeKey && !isPlaceholderApiKey(activeKey)
       ? activeAgent.conexion
       : null) || (await prisma.aiConnection.findFirst());
 
-  if (conn && !isPlaceholderApiKey(conn.apiKey)) {
+  const plainKey = decryptSecret(conn?.apiKey);
+  if (conn && plainKey && !isPlaceholderApiKey(plainKey)) {
     const proveedor = conn.proveedor || "openai";
     return {
-      apiKey: conn.apiKey.trim(),
+      apiKey: plainKey.trim(),
       proveedor,
       modelo: conn.modelo || defaultModel,
       baseURL: conn.baseUrl || PROVIDER_BASE_URLS[proveedor],

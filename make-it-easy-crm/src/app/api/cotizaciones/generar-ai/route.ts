@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
 import { verifyAuthRole } from '@/lib/auth';
+import { decryptSecret } from '@/lib/ai/crypto';
 import prisma from '@/lib/prisma';
 import { resolveBaseUrl } from '@/lib/ai/providers';
 
@@ -117,8 +118,8 @@ export async function POST(request: NextRequest) {
       include: { conexion: true },
     });
 
-    // Fallback logic: check active agent first, then any openai connection in DB, then env
-    let apiKey = activeAgent?.conexion?.apiKey;
+    // Fallback logic: check active agent first, then any connection in DB, then env
+    let apiKey = decryptSecret(activeAgent?.conexion?.apiKey);
     let modelo = activeAgent?.conexion?.modelo || 'gpt-4o-mini';
     let baseURL = resolveBaseUrl(activeAgent?.conexion?.proveedor ?? 'openai', activeAgent?.conexion?.baseUrl);
     const systemPromptBase = activeAgent?.systemPrompt || SYSTEM_PROMPT;
@@ -126,11 +127,11 @@ export async function POST(request: NextRequest) {
     if (!apiKey) {
       const fallbackConnection = await prisma.aiConnection.findFirst();
       if (fallbackConnection?.apiKey) {
-        apiKey = fallbackConnection.apiKey;
+        apiKey = decryptSecret(fallbackConnection.apiKey);
         modelo = fallbackConnection.modelo || modelo;
         baseURL = resolveBaseUrl(fallbackConnection.proveedor, fallbackConnection.baseUrl);
       } else {
-        apiKey = process.env.OPENAI_API_KEY;
+        apiKey = process.env.OPENAI_API_KEY || "";
       }
     }
 
