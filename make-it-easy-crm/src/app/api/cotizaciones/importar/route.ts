@@ -162,7 +162,7 @@ export async function POST(request: NextRequest) {
     
     // Interceptar el error 401 del proveedor
     if (msg.includes('401') && msg.toLowerCase().includes('api key')) {
-      msg = `La API Key configurada (${baseURL ? 'DeepSeek / Proveedor externo' : 'OpenAI'}) fue rechazada (401). Verifica que sea válida y esté activa en Ajustes -> Agente IA.`;
+      msg = 'La API Key de IA configurada fue rechazada (401). Verifica que sea válida y esté activa en Ajustes -> Agente IA.';
     }
     
     return NextResponse.json({ error: msg }, { status: 500 });
