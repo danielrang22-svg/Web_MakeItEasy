@@ -5,7 +5,7 @@ import { useCotizacionesStore, getFilteredCotizaciones } from "@/lib/state/cotiz
 import { useLeadsStore } from "@/lib/state/leadsStore";
 import { useEmpresasStore } from "@/lib/state/empresasStore";
 import { useContactosStore } from "@/lib/state/contactosStore";
-import { exportCotizacionClientePDF } from "@/lib/utils/exportPDF";
+import { exportCotizacionClientePDF, exportContratoPDF, ContratoExportData } from "@/lib/utils/exportPDF";
 import { Cotizacion, Etapa, EstadoCotizacion, CotizacionCreateData, CotizacionUpdateData } from "@/lib/types";
 import { formatCurrency } from "@/lib/constants";
 import { Modal, Toast, ConfirmDialog } from "@/components/ui/SharedUI";
@@ -131,6 +131,7 @@ export default function CotizacionesPage() {
     const [aiContractPrompt, setAiContractPrompt] = useState("");
     const [isAiAssistingContract, setIsAiAssistingContract] = useState(false);
     const [showContractAiBox, setShowContractAiBox] = useState(false);
+    const [exportPdfCot, setExportPdfCot] = useState<Cotizacion | null>(null);
 
     function openGenerateContract(cot: Cotizacion, mode: "create" | "update" | "otrosi" = "create") {
         const pending = contratosList.find((c) => c.cotizacionId === cot.id && c.estado === "PENDIENTE");
@@ -414,10 +415,20 @@ export default function CotizacionesPage() {
     function handleExportPDF(cot: Cotizacion) {
         try {
             exportCotizacionClientePDF(cot);
-            setToast({ message: "PDF listo — usa Ctrl+P para guardar", type: "success" });
+            setToast({ message: "PDF de cotización listo — usa Ctrl+P para guardar", type: "success" });
         } catch (err) {
             console.error("PDF export error:", err);
             setToast({ message: "Error al generar PDF", type: "error" });
+        }
+    }
+
+    function handleExportContratoPDF(contrato: ContratoExportData, cot: Cotizacion) {
+        try {
+            exportContratoPDF(contrato, cot);
+            setToast({ message: "PDF de contrato listo — usa Ctrl+P para guardar", type: "success" });
+        } catch (err) {
+            console.error("Contrato PDF export error:", err);
+            setToast({ message: "Error al generar PDF del contrato", type: "error" });
         }
     }
 
@@ -861,37 +872,19 @@ export default function CotizacionesPage() {
                                 <button onClick={() => openView(cot, true)} className="px-2 py-1 text-xs text-mie-primary hover:bg-blue-50 dark:hover:bg-blue-900/10 rounded-lg flex items-center gap-1">
                                     <Users size={12} /> Vista Cliente
                                 </button>
-                                <button onClick={() => handleExportPDF(cot)} className="px-2 py-1 text-xs text-mie-secondary hover:bg-mie-secondary/10 rounded-lg flex items-center gap-1">
+                                <button onClick={() => setExportPdfCot(cot)} className="px-2 py-1 text-xs text-mie-secondary hover:bg-mie-secondary/10 rounded-lg flex items-center gap-1">
                                     <Download size={12} /> Exportar PDF
                                 </button>
                                 {(() => {
                                     const hasPending = contratosList.some(c => c.cotizacionId === cot.id && c.estado === "PENDIENTE");
                                     const hasSigned = contratosList.some(c => c.cotizacionId === cot.id && c.estado === "FIRMADO");
-                                    if (hasPending) {
-                                        return (
-                                            <>
-                                                <button
-                                                    onClick={() => openGenerateContract(cot, "update")}
-                                                    className="px-2 py-1 text-xs text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/10 rounded-lg flex items-center gap-1 font-semibold"
-                                                >
-                                                    <FileText size={12} /> Actualizar Contrato
-                                                </button>
-                                                <button
-                                                    onClick={() => openGenerateContract(cot, "otrosi")}
-                                                    className="px-2 py-1 text-xs text-sky-500 hover:bg-sky-500/10 rounded-lg flex items-center gap-1 font-semibold"
-                                                >
-                                                    <FileText size={12} /> Crear Otrosí
-                                                </button>
-                                            </>
-                                        );
-                                    }
-                                    if (hasSigned) {
+                                    if (hasPending || hasSigned) {
                                         return (
                                             <button
-                                                onClick={() => openGenerateContract(cot, "otrosi")}
-                                                className="px-2 py-1 text-xs text-sky-500 hover:bg-sky-500/10 rounded-lg flex items-center gap-1 font-semibold"
+                                                onClick={() => openGenerateContract(cot, hasPending ? "update" : "otrosi")}
+                                                className="px-2 py-1 text-xs text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/10 rounded-lg flex items-center gap-1 font-semibold"
                                             >
-                                                <FileText size={12} /> Crear Otrosí
+                                                <FileText size={12} /> Actualizar Contrato
                                             </button>
                                         );
                                     }
@@ -1307,6 +1300,39 @@ export default function CotizacionesPage() {
                     <form onSubmit={handleGenerateContractSubmit} className="space-y-4 text-sm text-white">
                         {!generatedContractUrl ? (
                             <>
+                                {(() => {
+                                    const pendingExisting = contratosList.find((c) => c.cotizacionId === contractModalCot.id && c.estado === "PENDIENTE");
+                                    const signedExisting = contratosList.find((c) => c.cotizacionId === contractModalCot.id && c.estado === "FIRMADO");
+                                    if (!pendingExisting && !signedExisting) return null;
+                                    const isOtrosiMode = !editingContractId && contractTipo === "OTROSI";
+                                    return (
+                                        <div className="p-1.5 bg-[#1C2638] border border-border rounded-2xl grid grid-cols-2 gap-1.5 text-xs">
+                                            <button
+                                                type="button"
+                                                disabled={!pendingExisting}
+                                                onClick={() => pendingExisting && openGenerateContract(contractModalCot, "update")}
+                                                className={`py-2 px-3 rounded-xl font-bold transition-all ${
+                                                    !isOtrosiMode && editingContractId
+                                                        ? "bg-amber-500/20 border border-amber-500/50 text-amber-300"
+                                                        : "text-muted-foreground hover:text-white disabled:opacity-40 disabled:cursor-not-allowed"
+                                                }`}
+                                            >
+                                                {pendingExisting ? "Actualizar contrato actual" : "Contrato ya firmado"}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => openGenerateContract(contractModalCot, "otrosi")}
+                                                className={`py-2 px-3 rounded-xl font-bold transition-all ${
+                                                    isOtrosiMode
+                                                        ? "bg-sky-500/20 border border-sky-500/50 text-sky-300"
+                                                        : "text-muted-foreground hover:text-white"
+                                                }`}
+                                            >
+                                                📑 Crear Otrosí
+                                            </button>
+                                        </div>
+                                    );
+                                })()}
                                 <div className="p-4 bg-muted/30 border border-border rounded-2xl space-y-2">
                                     <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Propuesta Comercial</p>
                                     <p className="text-sm font-black text-foreground">{contractModalCot.codigo} — {contractModalCot.empresaNombre}</p>
@@ -1581,6 +1607,87 @@ export default function CotizacionesPage() {
                         )}
                     </form>
                 )}
+            </Modal>
+
+            {/* Selector Exportar PDF: Cotización o Contrato */}
+            <Modal
+                isOpen={!!exportPdfCot}
+                onClose={() => setExportPdfCot(null)}
+                title="📄 Exportar PDF"
+            >
+                {exportPdfCot && (() => {
+                    const relatedContratos = contratosList.filter((c) => c.cotizacionId === exportPdfCot.id);
+                    const tipoLabelMap: Record<string, string> = {
+                        CONTRATO_Y_NDA: "Contrato + NDA",
+                        CONTRATO: "Contrato de Servicios",
+                        NDA: "NDA",
+                        OTROSI: "Otrosí",
+                    };
+                    return (
+                        <div className="space-y-3 text-sm text-white">
+                            <p className="text-xs text-muted-foreground">
+                                Selecciona el documento de <strong className="text-white">{exportPdfCot.codigo} — {exportPdfCot.empresaNombre}</strong> que deseas exportar a PDF:
+                            </p>
+
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const target = exportPdfCot;
+                                    setExportPdfCot(null);
+                                    handleExportPDF(target);
+                                }}
+                                className="w-full p-3.5 rounded-2xl bg-[#1C2638] hover:bg-mie-primary/15 border border-border hover:border-mie-primary transition-all flex items-center justify-between text-left"
+                            >
+                                <div>
+                                    <p className="font-bold text-white flex items-center gap-2">
+                                        <Download size={15} className="text-mie-secondary" />
+                                        Cotización (Propuesta Comercial)
+                                    </p>
+                                    <p className="text-xs text-muted-foreground mt-0.5">{exportPdfCot.tituloPropuesta}</p>
+                                </div>
+                                <ArrowRight size={16} className="text-muted-foreground shrink-0" />
+                            </button>
+
+                            {relatedContratos.length > 0 ? (
+                                <div className="space-y-2">
+                                    {relatedContratos.map((contrato) => (
+                                        <button
+                                            key={contrato.id}
+                                            type="button"
+                                            onClick={() => {
+                                                const target = exportPdfCot;
+                                                setExportPdfCot(null);
+                                                handleExportContratoPDF(contrato, target);
+                                            }}
+                                            className="w-full p-3.5 rounded-2xl bg-[#1C2638] hover:bg-amber-500/15 border border-border hover:border-amber-500/60 transition-all flex items-center justify-between text-left"
+                                        >
+                                            <div>
+                                                <p className="font-bold text-white flex items-center gap-2">
+                                                    <FileText size={15} className="text-amber-400" />
+                                                    {tipoLabelMap[contrato.tipo || ""] || "Contrato"}
+                                                </p>
+                                                <p className="text-xs text-muted-foreground mt-0.5">
+                                                    Versión {contrato.version ?? 1} · Estado: {contrato.estado}
+                                                </p>
+                                            </div>
+                                            <ArrowRight size={16} className="text-muted-foreground shrink-0" />
+                                        </button>
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="w-full p-3.5 rounded-2xl bg-muted/20 border border-border/60 opacity-60 flex items-center justify-between">
+                                    <div>
+                                        <p className="font-bold text-muted-foreground flex items-center gap-2">
+                                            <FileText size={15} />
+                                            Contrato
+                                        </p>
+                                        <p className="text-xs text-muted-foreground mt-0.5">Sin contrato generado aún</p>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    );
+                })()}
             </Modal>
         </div>
     );
