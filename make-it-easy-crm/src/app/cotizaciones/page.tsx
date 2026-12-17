@@ -98,7 +98,7 @@ export default function CotizacionesPage() {
     const [driveMode, setDriveMode] = useState<"create" | "link">("create");
     const [existingDriveUrl, setExistingDriveUrl] = useState("");
     const [equipo, setEquipo] = useState<Array<{ id: string; nombre: string; email: string; rol: string; cargo?: string }>>([]);
-    const [selectedDevEmail, setSelectedDevEmail] = useState("");
+    const [selectedDevEmails, setSelectedDevEmails] = useState<string[]>([]);
     const [isInitializing, setIsInitializing] = useState(false);
 
     // Contract generation state
@@ -317,16 +317,44 @@ export default function CotizacionesPage() {
         }
     }
 
+    async function handleBrowseLocalFolder() {
+        if (!initProjectCot) return;
+        const picker = (window as unknown as { showDirectoryPicker?: (opts?: { mode?: string }) => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker;
+        if (!picker) {
+            setToast({ message: "Tu navegador no soporta Examinar carpeta; escribe la ruta manualmente.", type: "info" });
+            return;
+        }
+        try {
+            const dirHandle = await picker({ mode: localFolderMode === "create" ? "readwrite" : "read" });
+            if (localFolderMode === "create") {
+                const subName = buildDefaultLocalPath(initProjectCot.empresaNombre).split("\\").pop() || "proyecto";
+                await dirHandle.getDirectoryHandle(subName, { create: true });
+                const basePrefix = existingLocalPath.includes("\\")
+                    ? existingLocalPath.slice(0, existingLocalPath.lastIndexOf("\\"))
+                    : LOCAL_PROJECTS_ROOT;
+                const nextPrefix = basePrefix.endsWith(dirHandle.name) ? basePrefix : `${LOCAL_PROJECTS_ROOT}\\${dirHandle.name}`;
+                setExistingLocalPath(`${nextPrefix}\\${subName}`);
+                setToast({ message: `Carpeta '${subName}' creada dentro de '${dirHandle.name}'.`, type: "success" });
+            } else {
+                setExistingLocalPath(`${LOCAL_PROJECTS_ROOT}\\${dirHandle.name}`);
+                setToast({ message: `Carpeta '${dirHandle.name}' seleccionada. Verifica el prefijo si es otra unidad.`, type: "info" });
+            }
+        } catch (err: unknown) {
+            if (err instanceof Error && err.name === "AbortError") return;
+            setToast({ message: "No se pudo acceder a la carpeta seleccionada.", type: "error" });
+        }
+    }
+
     function openInitProject(cot: Cotizacion) {
         setInitProjectCot(cot);
         setGithubRepoVisibility("private");
         setGithubMode("create");
         setExistingGithubRepo("");
         setLocalFolderMode("create");
-        setExistingLocalPath("");
+        setExistingLocalPath(buildDefaultLocalPath(cot.empresaNombre));
         setDriveMode("create");
         setExistingDriveUrl("");
-        setSelectedDevEmail("");
+        setSelectedDevEmails([]);
         fetch("/api/github/repos")
             .then((r) => (r.ok ? r.json() : []))
             .then((list) => { if (Array.isArray(list)) setGithubReposList(list); })
@@ -339,14 +367,18 @@ export default function CotizacionesPage() {
         setIsInitializing(true);
 
         try {
-            const devObj = equipo.find((u) => u.email === selectedDevEmail);
-            const initialLocalPath =
-                localFolderMode === "existing"
-                    ? existingLocalPath.trim() || buildDefaultLocalPath(initProjectCot.empresaNombre)
-                    : buildDefaultLocalPath(initProjectCot.empresaNombre);
+            const selectedDevs = equipo.filter((u) => selectedDevEmails.includes(u.email));
+            const devInfo =
+                selectedDevs.length > 0
+                    ? {
+                          email: selectedDevs.map((d) => d.email).join(", "),
+                          nombre: selectedDevs.map((d) => d.nombre).join(", "),
+                      }
+                    : undefined;
+            const initialLocalPath = existingLocalPath.trim() || buildDefaultLocalPath(initProjectCot.empresaNombre);
             const proyecto = await generarDesdeCotizacion(
                 initProjectCot,
-                devObj ? { email: devObj.email, nombre: devObj.nombre } : undefined,
+                devInfo,
                 initialLocalPath
             );
             if (!proyecto) throw new Error("No se pudo generar el proyecto base");
@@ -888,21 +920,38 @@ export default function CotizacionesPage() {
 
                         <div>
                             <label className="block text-xs font-bold uppercase text-muted-foreground mb-1.5">
-                                Desarrollador responsable
+                                Desarrolladores responsables (puedes elegir uno o varios, ej. Daniel y Cristian)
                             </label>
-                            <select
-                                value={selectedDevEmail}
-                                onChange={(e) => setSelectedDevEmail(e.target.value)}
-                                disabled={isInitializing}
-                                className="w-full px-3 py-2.5 bg-background rounded-xl border border-border outline-none text-sm"
-                            >
-                                <option value="">Sin asignar (asignar luego)</option>
-                                {equipo.map((u) => (
-                                    <option key={u.id} value={u.email}>
-                                        {u.nombre} ({u.cargo || u.rol})
-                                    </option>
-                                ))}
-                            </select>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                {equipo.map((u) => {
+                                    const checked = selectedDevEmails.includes(u.email);
+                                    return (
+                                        <label
+                                            key={u.id}
+                                            className={`flex items-center gap-2 p-2.5 rounded-xl border text-xs cursor-pointer transition-all ${
+                                                checked
+                                                    ? "bg-mie-primary/10 border-mie-primary text-foreground font-bold"
+                                                    : "bg-background border-border text-muted-foreground"
+                                            }`}
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                checked={checked}
+                                                disabled={isInitializing}
+                                                onChange={(e) => {
+                                                    setSelectedDevEmails((prev) =>
+                                                        e.target.checked
+                                                            ? [...prev, u.email]
+                                                            : prev.filter((em) => em !== u.email)
+                                                    );
+                                                }}
+                                                className="rounded border-border"
+                                            />
+                                            <span className="truncate">{u.nombre} ({u.cargo || u.rol})</span>
+                                        </label>
+                                    );
+                                })}
+                            </div>
                         </div>
                         
                         <div className="bg-muted p-4 rounded-xl border border-border mt-2 space-y-3">
@@ -1017,26 +1066,31 @@ export default function CotizacionesPage() {
                                     Ya existe (cargar ruta)
                                 </button>
                             </div>
-                            {localFolderMode === "existing" && (
-                                <input
-                                    type="text"
-                                    required
-                                    value={existingLocalPath}
-                                    onChange={(e) => setExistingLocalPath(e.target.value)}
-                                    placeholder="Ej: C:\Users\USUARIO\OneDrive\Documentos\PROYECTOS\MiProyecto"
-                                    className="w-full px-3 py-2 bg-background rounded-lg border border-border outline-none text-xs text-foreground"
-                                />
-                            )}
-                            {localFolderMode === "create" && (
-                                <div className="space-y-1">
-                                    <p className="text-[11px] font-mono text-emerald-500 bg-background/80 px-2.5 py-1.5 rounded-lg border border-border truncate">
-                                        {buildDefaultLocalPath(initProjectCot.empresaNombre)}
-                                    </p>
-                                    <p className="text-[11px] text-muted-foreground">
-                                        Se asignará en <strong>Documentos\PROYECTOS</strong>. Al abrir el proyecto podrás copiar el comando o descargar el <strong>.bat</strong> para crear/clonar la carpeta en tu PC.
-                                    </p>
+                            <div className="space-y-2">
+                                <div className="flex gap-2">
+                                    <input
+                                        type="text"
+                                        required
+                                        value={existingLocalPath}
+                                        onChange={(e) => setExistingLocalPath(e.target.value)}
+                                        placeholder="Ej: C:\Users\USUARIO\OneDrive\Documentos\PROYECTOS\MiProyecto"
+                                        className="flex-1 px-3 py-2 bg-background rounded-lg border border-border outline-none text-xs text-foreground font-mono"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={handleBrowseLocalFolder}
+                                        disabled={isInitializing}
+                                        className="px-3 py-2 bg-card hover:bg-muted border border-border rounded-lg text-xs font-bold shrink-0"
+                                    >
+                                        Examinar carpeta...
+                                    </button>
                                 </div>
-                            )}
+                                <p className="text-[11px] text-muted-foreground">
+                                    {localFolderMode === "create"
+                                        ? "Haz clic en Examinar carpeta... para crear la carpeta en tu equipo, o edita la ruta manualmente."
+                                        : "Selecciona o pega la ruta local donde ya tienes el proyecto."}
+                                </p>
+                            </div>
                         </div>
 
                         <div className="bg-muted p-4 rounded-xl border border-border space-y-3">

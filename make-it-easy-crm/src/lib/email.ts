@@ -21,8 +21,13 @@ export function getReportNotificationRecipients(desarrolladorEmail?: string | nu
     .map((e) => e.trim())
     .filter(Boolean);
 
+  const devEmails = (desarrolladorEmail || "")
+    .split(",")
+    .map((e) => e.trim())
+    .filter(Boolean);
+
   const list = [
-    ...(desarrolladorEmail ? [desarrolladorEmail.trim()] : []),
+    ...devEmails,
     ...(fromEnv.length > 0 ? fromEnv : DEFAULT_REPORT_RECIPIENTS),
   ];
 
