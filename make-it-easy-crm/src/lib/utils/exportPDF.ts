@@ -240,3 +240,101 @@ export function exportCotizacionClientePDF(cot: Cotizacion): void {
         printWindow.document.close();
     }
 }
+
+export interface ContratoExportData {
+    id: string;
+    estado: string;
+    tipo?: string;
+    entidadFirmante?: string;
+    version?: number;
+    archivoUrl?: string | null;
+    condicionesPago?: string | null;
+    contenidoPlantilla?: string;
+    firmadoPorNombre?: string | null;
+    firmadoPorDocumento?: string | null;
+    fechaFirma?: string | null;
+}
+
+const TIPO_CONTRATO_LABEL: Record<string, string> = {
+    CONTRATO_Y_NDA: "Contrato + NDA",
+    CONTRATO: "Contrato de Servicios",
+    NDA: "Acuerdo de Confidencialidad (NDA)",
+    OTROSI: "Otrosí Modificatorio / Adicional",
+};
+
+export function exportContratoPDF(contrato: ContratoExportData, cot: Cotizacion): void {
+    const bodyText = (contrato.contenidoPlantilla || "").trim();
+    if (!bodyText && contrato.archivoUrl) {
+        window.open(contrato.archivoUrl, "_blank", "noopener,noreferrer");
+        return;
+    }
+
+    const tipoLabel = TIPO_CONTRATO_LABEL[contrato.tipo || ""] || contrato.tipo || "Contrato";
+    const entidadLabel =
+        contrato.entidadFirmante === "MAKE_IT_EASY" ? "Make It Easy S.A.S." : "Vibrand Col S.A.S.";
+    const fechaDoc = new Date().toLocaleDateString("es-CO", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+    });
+
+    const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>${escapeHTML(tipoLabel)} - ${escapeHTML(cot.codigo)}</title>
+    <style>
+        @page { size: A4; margin: 18mm; }
+        body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color: #111827; margin: 0; padding: 0; line-height: 1.55; background: #fff; }
+        .header { background: #0b111b; color: #fff; padding: 24px 30px; border-bottom: 4px solid #8ff5ff; display: flex; justify-content: space-between; align-items: center; }
+        .header h1 { font-size: 18px; margin: 0 0 4px 0; font-weight: 800; }
+        .header p { margin: 0; font-size: 12px; color: #9ca3af; }
+        .badge { display: inline-block; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; background: #1e293b; color: #8ff5ff; }
+        .meta { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 18px; margin: 20px 0; font-size: 12px; }
+        .meta strong { color: #0f172a; }
+        .content { font-size: 13px; color: #1f2937; white-space: pre-wrap; word-break: break-word; border-top: 1px solid #e5e7eb; padding-top: 18px; }
+        .signature { margin-top: 28px; padding: 14px 18px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 12px; }
+        .footer { text-align: center; font-size: 10px; color: #9ca3af; margin-top: 32px; border-top: 1px solid #e5e7eb; padding-top: 10px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div>
+            <h1>${escapeHTML(tipoLabel)}</h1>
+            <p>${escapeHTML(entidadLabel)} · ${escapeHTML(cot.codigo)} · v${contrato.version ?? 1}</p>
+        </div>
+        <span class="badge">${escapeHTML(contrato.estado)}</span>
+    </div>
+
+    <div class="meta">
+        <div><strong>Cliente / Empresa:</strong> ${escapeHTML(cot.empresaNombre)}</div>
+        <div><strong>Contacto:</strong> ${escapeHTML(cot.contactoNombre)}</div>
+        <div><strong>Propuesta:</strong> ${escapeHTML(cot.tituloPropuesta)}</div>
+        <div><strong>Fecha de emisión:</strong> ${escapeHTML(fechaDoc)}</div>
+        ${contrato.condicionesPago ? `<div style="grid-column: span 2;"><strong>Condiciones de pago:</strong> ${escapeHTML(contrato.condicionesPago)}</div>` : ""}
+    </div>
+
+    <div class="content">${escapeHTML(bodyText || "Sin contenido de texto registrado.")}</div>
+
+    <div class="signature">
+        ${contrato.estado === "FIRMADO"
+            ? `<strong>Documento firmado</strong>${contrato.firmadoPorNombre ? ` por ${escapeHTML(contrato.firmadoPorNombre)}` : ""}${contrato.firmadoPorDocumento ? ` (${escapeHTML(contrato.firmadoPorDocumento)})` : ""}${contrato.fechaFirma ? ` · Fecha: ${escapeHTML(new Date(contrato.fechaFirma).toLocaleDateString("es-CO"))}` : ""}.`
+            : `<strong>Estado:</strong> Pendiente de firma del cliente.`}
+    </div>
+
+    <div class="footer">
+        © 2026 Make It Easy — ${escapeHTML(entidadLabel)}
+    </div>
+
+    <script>
+        window.onload = function() { window.print(); };
+    </script>
+</body>
+</html>`;
+
+    const printWindow = window.open("", "_blank");
+    if (printWindow) {
+        printWindow.document.write(html);
+        printWindow.document.close();
+    }
+}
