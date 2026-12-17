@@ -63,7 +63,7 @@ export function parsePlanMarkdown(markdown: string): ParsedPhase[] {
   
   // Skip the first block (executive summary)
   for (let i = 1; i < blocks.length; i++) {
-    const block = blocks[i];
+    const block = blocks[i].split(/\n##\s+(?!FASE\b)/i)[0];
     const lines = block.split("\n");
     
     if (lines.length === 0) continue;
@@ -340,7 +340,7 @@ function statusToEmoji(estado: string): string {
     case "COMPLETADO":
       return "✅ Completada";
     case "EN_PROGRESO":
-      return "🟦 En progreso";
+      return "🔄 En progreso";
     case "REVISION":
       return "👀 En revisión";
     default:
@@ -354,8 +354,68 @@ function priorityToLabel(prioridad: number): string {
   return "Media";
 }
 
+function extractPlanCode(etiquetas: string | null): string | null {
+  if (!etiquetas) return null;
+  try {
+    const tags = JSON.parse(etiquetas);
+    if (Array.isArray(tags)) {
+      const planTag = tags.find((t) => typeof t === "string" && t.startsWith("Plan: "));
+      if (planTag) return planTag.replace("Plan: ", "").trim();
+    }
+  } catch {
+    // ignore invalid JSON
+  }
+  return null;
+}
+
 /**
- * Rebuilds _BLUEPRINT/PLAN_DE_TRABAJO.md from DB milestones & tasks and commits it to GitHub.
+ * Updates task statuses in an existing Vibe Forge _BLUEPRINT/PLAN_DE_TRABAJO.md
+ * while preserving custom headers, IDs (0.1, 1.1...), and ## Bitácora de cambios.
+ */
+export function updateExistingPlanMarkdown(
+  markdown: string,
+  tasks: Array<{ titulo: string; estado: string; etiquetas: string | null }>
+): string {
+  const byCode = new Map<string, string>();
+  const byTitle = new Map<string, string>();
+  for (const t of tasks) {
+    const code = extractPlanCode(t.etiquetas);
+    if (code) byCode.set(code, t.estado);
+    byTitle.set(t.titulo.trim().toLowerCase(), t.estado);
+  }
+
+  let inPhaseSection = false;
+  const updatedLines = markdown.split("\n").map((line) => {
+    const trimmed = line.trim();
+    if (/^##\s+FASE\b/i.test(trimmed)) {
+      inPhaseSection = true;
+      return line;
+    }
+    if (/^##\s+/i.test(trimmed)) {
+      inPhaseSection = false;
+      return line;
+    }
+    if (inPhaseSection && trimmed.startsWith("|") && trimmed.endsWith("|")) {
+      const cols = line.split("|");
+      if (cols.length >= 10) {
+        const code = cols[2].trim();
+        const title = cols[3].trim();
+        if (!code || code === "ID Tarea" || code.startsWith("---")) return line;
+        const nextEstado = byCode.get(code) ?? byTitle.get(title.toLowerCase());
+        if (nextEstado) {
+          cols[9] = ` ${statusToEmoji(nextEstado)} `;
+          return cols.join("|");
+        }
+      }
+    }
+    return line;
+  });
+
+  return updatedLines.join("\n");
+}
+
+/**
+ * Rebuilds or updates _BLUEPRINT/PLAN_DE_TRABAJO.md from DB milestones & tasks and commits it to GitHub.
  */
 export async function exportProjectPlanToGithub(proyectoId: string): Promise<void> {
   if (!process.env.GITHUB_TOKEN) return;
@@ -369,6 +429,21 @@ export async function exportProjectPlanToGithub(proyectoId: string): Promise<voi
   });
 
   if (!project || !project.githubRepo || project.tareas.length === 0) return;
+
+  try {
+    const existingMd = await fetchPlanFromGithub(project.githubRepo);
+    const updatedMd = updateExistingPlanMarkdown(existingMd, project.tareas);
+    if (updatedMd !== existingMd) {
+      await commitPlanToGithub(
+        project.githubRepo,
+        updatedMd,
+        "chore(sync): actualiza estados en _BLUEPRINT/PLAN_DE_TRABAJO.md desde CRM"
+      );
+    }
+    return;
+  } catch {
+    // Plan doesn't exist in GitHub yet; create initial file
+  }
 
   const milestones =
     project.milestones.length > 0

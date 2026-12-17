@@ -130,6 +130,7 @@ export default function CotizacionesPage() {
     const [copiedContract, setCopiedContract] = useState(false);
     const [aiContractPrompt, setAiContractPrompt] = useState("");
     const [isAiAssistingContract, setIsAiAssistingContract] = useState(false);
+    const [showContractAiBox, setShowContractAiBox] = useState(false);
 
     function openGenerateContract(cot: Cotizacion, mode: "create" | "update" | "otrosi" = "create") {
         const pending = contratosList.find((c) => c.cotizacionId === cot.id && c.estado === "PENDIENTE");
@@ -164,6 +165,7 @@ export default function CotizacionesPage() {
         setGeneratedContractUrl(null);
         setCopiedContract(false);
         setAiContractPrompt("");
+        setShowContractAiBox(false);
     }
 
     async function handleAiAssistContract() {
@@ -1316,26 +1318,35 @@ export default function CotizacionesPage() {
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <label className="block text-xs font-bold uppercase text-muted-foreground">¿Cómo deseas generar el contrato? *</label>
-                                    <div className="grid grid-cols-2 gap-2 text-xs">
+                                    <label className="block text-xs font-bold uppercase text-muted-foreground">¿Cómo deseas trabajar el documento? *</label>
+                                    <div className={`grid gap-2 text-xs ${(editingContractId || contractTipo === "OTROSI") ? "grid-cols-3" : "grid-cols-2"}`}>
                                         <button
                                             type="button"
-                                            onClick={() => setContractOrigen("AUTOMATICO")}
-                                            className={`py-2 px-3 rounded-xl font-bold border transition-all ${contractOrigen === "AUTOMATICO" ? "bg-mie-primary/15 border-mie-primary text-mie-primary" : "bg-[#1C2638] border-border text-muted-foreground"}`}
+                                            onClick={() => { setContractOrigen("AUTOMATICO"); setShowContractAiBox(false); }}
+                                            className={`py-2 px-2.5 rounded-xl font-bold border transition-all ${contractOrigen === "AUTOMATICO" && !showContractAiBox ? "bg-mie-primary/15 border-mie-primary text-mie-primary" : "bg-[#1C2638] border-border text-muted-foreground"}`}
                                         >
                                             Crear automático
                                         </button>
-                                            <button
+                                        <button
                                             type="button"
-                                            onClick={() => setContractOrigen("CARGADO")}
-                                            className={`py-2 px-3 rounded-xl font-bold border transition-all ${contractOrigen === "CARGADO" ? "bg-mie-primary/15 border-mie-primary text-mie-primary" : "bg-[#1C2638] border-border text-muted-foreground"}`}
+                                            onClick={() => { setContractOrigen("CARGADO"); setShowContractAiBox(false); }}
+                                            className={`py-2 px-2.5 rounded-xl font-bold border transition-all ${contractOrigen === "CARGADO" && !showContractAiBox ? "bg-mie-primary/15 border-mie-primary text-mie-primary" : "bg-[#1C2638] border-border text-muted-foreground"}`}
                                         >
-                                            {editingContractId ? "Cargar / editar actualizado" : contractTipo === "OTROSI" ? "Cargar Otrosí manual / IA" : "Cargar contrato (PDF/DOCX)"}
+                                            {editingContractId ? "Cargar / editar manual" : contractTipo === "OTROSI" ? "Cargar Otrosí manual" : "Cargar contrato (PDF/DOCX)"}
                                         </button>
+                                        {(editingContractId || contractTipo === "OTROSI") && (
+                                            <button
+                                                type="button"
+                                                onClick={() => { setContractOrigen("CARGADO"); setShowContractAiBox(true); }}
+                                                className={`py-2 px-2.5 rounded-xl font-bold border transition-all flex items-center justify-center gap-1 ${showContractAiBox ? "bg-mie-primary/15 border-mie-primary text-mie-primary" : "bg-[#1C2638] border-border text-muted-foreground"}`}
+                                            >
+                                                <Sparkles size={12} /> {editingContractId ? "Actualizar con IA" : "Generar Otrosí IA"}
+                                            </button>
+                                        )}
                                     </div>
                                 </div>
 
-                                {(editingContractId || contractTipo === "OTROSI") && (
+                                {showContractAiBox && (editingContractId || contractTipo === "OTROSI") && (
                                     <div className="p-3.5 bg-mie-primary/10 border border-mie-primary/30 rounded-2xl space-y-2">
                                         <label className="text-xs font-bold text-mie-primary flex items-center gap-1.5">
                                             <Sparkles size={14} />
@@ -1499,7 +1510,11 @@ export default function CotizacionesPage() {
                                         disabled={isGeneratingContract}
                                     >
                                         {isGeneratingContract ? (
-                                            <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"/> Generando...</>
+                                            <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"/> Guardando...</>
+                                        ) : editingContractId ? (
+                                            <>Guardar cambios en Contrato</>
+                                        ) : contractTipo === "OTROSI" ? (
+                                            <>Crear Otrosí</>
                                         ) : (
                                             <>Crear Contrato</>
                                         )}
@@ -1512,8 +1527,18 @@ export default function CotizacionesPage() {
                                     <span style={{ fontSize: "32px" }}>✅</span>
                                 </div>
                                 <div className="space-y-1">
-                                    <p className="font-bold text-base text-foreground">¡Contrato Generado con Éxito!</p>
-                                    <p className="text-xs text-muted-foreground">La cotización ha cambiado de estado a <strong>Aceptada Cliente</strong>.</p>
+                                    <p className="font-bold text-base text-foreground">
+                                        {editingContractId
+                                            ? "¡Cambios guardados en el Contrato!"
+                                            : contractTipo === "OTROSI"
+                                              ? "¡Otrosí Generado con Éxito!"
+                                              : "¡Contrato Generado con Éxito!"}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">
+                                        {editingContractId
+                                            ? "El documento quedó actualizado en el sistema manteniendo el mismo enlace de firma."
+                                            : "El enlace público ya está listo para compartir y firmar."}
+                                    </p>
                                 </div>
 
                                 <div className="p-4 bg-muted/40 border border-border rounded-2xl text-left space-y-2 mt-4">
