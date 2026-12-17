@@ -55,24 +55,34 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
       data: cotizacionData
     });
 
-    // Automatic Pipeline Triggers
-    if (updated.leadId && body.estado) {
-        if (body.estado === "ENVIADA_CLIENTE") {
-            await prisma.lead.update({
-                where: { id: updated.leadId },
-                data: { etapa: "PROPUESTA" }
-            });
-        } else if (body.estado === "APROBADA_CLIENTE") {
-            await prisma.lead.update({
-                where: { id: updated.leadId },
-                data: { etapa: "ACEPTADO" }
-            });
-        } else if (body.estado === "RECHAZADA_CLIENTE") {
-            await prisma.lead.update({
-                where: { id: updated.leadId },
-                data: { etapa: "PERDIDO" }
-            });
+    // Automatic Pipeline Triggers (by leadId or fallback by empresaNombre)
+    const stageByCotizacionEstado: Record<string, string> = {
+      ENVIADA_CLIENTE: "PROPUESTA",
+      APROBADA_CLIENTE: "ACEPTADO",
+      RECHAZADA_CLIENTE: "PERDIDO",
+    };
+    const nextEtapa = body.estado ? stageByCotizacionEstado[body.estado] : undefined;
+    if (nextEtapa) {
+      let targetLeadId = updated.leadId;
+      if (!targetLeadId && updated.empresaNombre) {
+        const matchedLead = await prisma.lead.findFirst({
+          where: { empresa: updated.empresaNombre },
+          orderBy: { fechaCreacion: "desc" },
+        });
+        if (matchedLead) {
+          targetLeadId = matchedLead.id;
+          await prisma.cotizacion.update({
+            where: { id: updated.id },
+            data: { leadId: matchedLead.id },
+          });
         }
+      }
+      if (targetLeadId) {
+        await prisma.lead.update({
+          where: { id: targetLeadId },
+          data: { etapa: nextEtapa },
+        });
+      }
     }
 
     auditLog("UPDATE_COTIZACION", id, auth.email);

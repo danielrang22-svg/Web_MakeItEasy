@@ -33,9 +33,20 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
     if (procesoAAutomatizar !== undefined) data.procesoAAutomatizar = sanitize(procesoAAutomatizar);
     if (planInteres !== undefined) data.planInteres = sanitize(planInteres);
 
-    // Validate Etapa against new enum
+    // Validate Etapa against all pipeline stages
     if (etapa !== undefined) {
-      const validEtapas = ["NUEVO", "CONTACTADO", "PROPUESTA", "NEGOCIACION", "GANADO", "PERDIDO"];
+      const validEtapas = [
+        "NUEVO",
+        "CONTACTADO",
+        "PROPUESTA",
+        "ACEPTADO",
+        "EN_DESARROLLO",
+        "EN_REVISION",
+        "GANADO",
+        "PERDIDO",
+        "COMPLETADO",
+        "NEGOCIACION",
+      ];
       if (!validEtapas.includes(etapa)) {
         return NextResponse.json({ error: "Etapa inválida" }, { status: 400 });
       }

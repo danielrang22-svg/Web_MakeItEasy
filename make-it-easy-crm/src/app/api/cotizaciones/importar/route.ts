@@ -48,26 +48,30 @@ export async function POST(request: NextRequest) {
 
     extractedText = compactAiText(extractedText, 14000);
 
-    // Prompt para estructurar la cotización
+    // Prompt para estructurar la cotización con fidelidad literal
     const systemPrompt = `
-      Eres un experto analista comercial. Tu tarea es extraer la información de la siguiente cotización o propuesta comercial cruda
-      y estructurarla exactamente en el formato JSON que el CRM MakeItEasy espera.
-      Devuelve ÚNICAMENTE un JSON válido sin markdown ni formato de bloques de código.
+      Eres un extractor de datos exacto. Extrae la información de la siguiente cotización o propuesta comercial
+      y estructúrala en JSON para el CRM MakeItEasy. Devuelve ÚNICAMENTE JSON válido sin markdown.
+
+      REGLAS DE FIDELIDAD ESTRICTA (OBLIGATORIO):
+      - Toma los datos TAL CUAL aparecen en el documento: nombres, títulos, fases, entregables, precios exactos, moneda, notas y fechas.
+      - PROHIBIDO inventar, redondear, recalcular, estimar o cambiar precios o textos.
+      - Si un campo no aparece en el documento, devuelve "", 0 o [] según corresponda.
 
       Campos a extraer:
-      - tituloPropuesta (String): Título o resumen de la propuesta.
-      - desafioNegocio (String): El reto, problema u objetivo del cliente.
-      - prerrequisitos (Array): Array de objetos { titulo: string, descripcion: string } con requerimientos previos. Si no hay, devuelve [].
-      - arquitectura (Array): Array de objetos { componente: string, funcion: string }.
-      - fases (Array): Array de objetos { nombre: string, objetivo: string, detalles: string, precio: number }.
-      - checklistInicio (Array): Array de strings de entregables o ítems para iniciar el proyecto.
-      - feeMensual (Number): Precio recurrente mensual. Si no hay, 0.
-      - moduloOpcionalFee (Number): Si hay precios opcionales o addons. Si no, 0.
-      - feeMensualIncluye (String): Qué incluye el fee mensual.
-      - moneda (String): "COP" o "USD".
-      - observaciones (String): Notas adicionales.
-
-      No incluyas la empresa ni el contacto (esos ya los sabemos).
+      - empresaNombre (String): Nombre de la empresa cliente tal cual aparece en el documento (o "" si no figura).
+      - contactoNombre (String): Nombre del contacto cliente tal cual aparece (o "" si no figura).
+      - tituloPropuesta (String): Título exacto de la propuesta.
+      - desafioNegocio (String): Reto, problema u objetivo del cliente tal cual se describe.
+      - prerrequisitos (Array): Objetos { titulo: string, descripcion: string } tal cual aparecen. Si no hay, [].
+      - arquitectura (Array): Objetos { componente: string, funcion: string } tal cual aparecen. Si no hay, [].
+      - fases (Array): Objetos { nombre: string, objetivo: string, detalles: string, precio: number } con los precios exactos del documento.
+      - checklistInicio (Array): Strings de entregables o ítems para iniciar tal cual aparecen.
+      - feeMensual (Number): Precio recurrente mensual exacto. Si no hay, 0.
+      - moduloOpcionalFee (Number): Precio de opcionales o addons exacto. Si no hay, 0.
+      - feeMensualIncluye (String): Qué incluye el fee mensual tal cual dice el documento.
+      - moneda (String): "COP" o "USD" según el documento.
+      - observaciones (String): Notas adicionales, plazos o condiciones tal cual aparecen.
     `;
 
     const resolved = await resolveActiveAiConnection('gpt-4o-mini');
@@ -94,23 +98,23 @@ export async function POST(request: NextRequest) {
 
     const aiResponse = completion.choices[0]?.message?.content ?? '{}';
 
-    let parsedData = {};
+    let parsedData: Record<string, unknown> = {};
     try {
         let cleanJson = aiResponse.trim();
         if (cleanJson.startsWith('```json')) cleanJson = cleanJson.replace('```json', '');
         if (cleanJson.endsWith('```')) cleanJson = cleanJson.substring(0, cleanJson.lastIndexOf('```'));
         parsedData = JSON.parse(cleanJson.trim());
-    } catch (e) {
+    } catch {
         console.error("Failed to parse AI JSON:", aiResponse);
         return NextResponse.json({ error: 'La IA no devolvió un formato válido', raw: aiResponse }, { status: 500 });
     }
 
-    // Retornamos el JSON combinando la data estructurada y la ingresada manualmente
+    // Prioriza los datos ingresados en el modal; si vienen vacíos, conserva los extraídos tal cual del PDF
     return NextResponse.json({
-        empresaNombre: empresaNombre || "",
-        contactoNombre: contactoNombre || "",
+        ...parsedData,
+        empresaNombre: empresaNombre?.trim() || (typeof parsedData.empresaNombre === 'string' ? parsedData.empresaNombre : ""),
+        contactoNombre: contactoNombre?.trim() || (typeof parsedData.contactoNombre === 'string' ? parsedData.contactoNombre : ""),
         estado: estado || "BORRADOR",
-        ...parsedData
     });
 
   } catch (error: any) {

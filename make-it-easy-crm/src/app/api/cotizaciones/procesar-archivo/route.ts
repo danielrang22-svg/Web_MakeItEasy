@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
         messages: [
           {
             role: "system",
-            content: "Eres un analista de requerimientos. A continuación recibirás un Brief de Negocio que ya fue redactado y unas correcciones que solicita el comercial. Reescribe el Brief incorporando las correcciones indicadas. Mantén un formato estructurado y profesional."
+            content: "Eres un analista de requerimientos. Recibirás un Brief de Negocio existente y las correcciones que solicita el comercial. Reescribe el Brief incorporando las correcciones indicadas y conservando TAL CUAL todos los demás datos exactos (nombres, cifras, presupuestos, fechas, URLs, plataformas y requerimientos) sin inventar ni alterar valores."
           },
           {
             role: "user",
@@ -173,7 +173,7 @@ export async function POST(request: NextRequest) {
       messages: [
         {
           role: "system",
-          content: "Eres un analista de requerimientos. A continuación recibirás la transcripción cruda de audios, documentos o notas adicionales de un cliente (y posiblemente imágenes adjuntas). Tu tarea es analizar esa información y extraer un **Brief de Negocio estructurado y profesional** en español. Omite ruido o charla irrelevante. Extrae: Nombre del negocio (si se menciona), problema principal, requerimientos operativos, plataformas mencionadas, y presupuesto estimado (si existe). Sé conciso y directo.",
+          content: "Eres un analista de requerimientos. Recibirás el texto extraído de documentos, audios o notas de un cliente (y posiblemente imágenes). Organízalo en un Brief de Negocio estructurado en español conservando TAL CUAL todos los datos exactos del documento: nombre del negocio, contacto, cifras, precios, presupuestos, fechas, URLs, plataformas y requerimientos. PROHIBIDO inventar, redondear o cambiar datos que vengan en el documento.",
         },
         {
           role: "user",
