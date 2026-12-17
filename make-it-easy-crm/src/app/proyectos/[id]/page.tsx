@@ -342,6 +342,30 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
         }
     };
 
+    const handleUpdatePlan = async () => {
+        if (!proyecto?.githubRepo) {
+            setToast({ message: "Conecta un repositorio de GitHub para actualizar _BLUEPRINT/PLAN_DE_TRABAJO.md", type: "info" });
+            return;
+        }
+        setIsSyncingPlan(true);
+        try {
+            const res = await fetch(`/api/proyectos/${proyecto.id}/sync-plan`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ mode: "push" }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                throw new Error(data.error || "Error al actualizar _BLUEPRINT/PLAN_DE_TRABAJO.md");
+            }
+            setToast({ message: "_BLUEPRINT/PLAN_DE_TRABAJO.md actualizado en GitHub", type: "success" });
+        } catch (e: unknown) {
+            setToast({ message: e instanceof Error ? e.message : "Error al actualizar plan", type: "error" });
+        } finally {
+            setIsSyncingPlan(false);
+        }
+    };
+
     const handleSyncPlanFromLocalFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         e.target.value = "";
@@ -810,12 +834,16 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                                 <span className="hidden sm:inline">{isSyncingPlan ? "Sincronizando..." : "Sincronizar Plan"}</span>
                                             </button>
                                             {proyecto.githubRepo && (
-                                                <span
-                                                    title={lastPlanAutoSync ? `Último auto-sync: ${lastPlanAutoSync}` : "Revisión automática del plan cada 5 minutos"}
-                                                    className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-muted/60 border border-border text-muted-foreground select-none"
+                                                <button
+                                                    type="button"
+                                                    onClick={() => void handleUpdatePlan()}
+                                                    disabled={isSyncingPlan}
+                                                    title="Actualizar _BLUEPRINT/PLAN_DE_TRABAJO.md en GitHub con el estado actual del CRM"
+                                                    className="bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors"
                                                 >
-                                                    Auto: 5m
-                                                </span>
+                                                    <Github size={14} />
+                                                    <span className="hidden sm:inline">Actualizar Plan</span>
+                                                </button>
                                             )}
                                             {proyecto.githubRepo && missingPlanInGithub && (
                                                 <button
