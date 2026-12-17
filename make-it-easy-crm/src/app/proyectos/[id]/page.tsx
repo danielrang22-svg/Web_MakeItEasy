@@ -6,7 +6,7 @@ import { useProyectosStore } from "@/lib/state/proyectosStore";
 import { useTareasStore, Tarea } from "@/lib/state/tareasStore";
 import { EstadoProyecto, Proyecto, AutomationFlow } from "@/lib/types";
 import { formatCurrency } from "@/lib/constants";
-import { Modal, Toast } from "@/components/ui/SharedUI";
+import { Modal, Toast, ConfirmDialog } from "@/components/ui/SharedUI";
 import {
     ArrowLeft, Clock, CalendarDays, Eye, CheckCircle, FileText,
     Archive, DollarSign, Ban, Activity, Cpu, Layers, Play, Pause, AlertCircle, Plus, Trash2, Edit2, Wrench,
@@ -73,6 +73,7 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
     const [isSyncingPlan, setIsSyncingPlan] = useState(false);
     const [lastPlanAutoSync, setLastPlanAutoSync] = useState<string | null>(null);
     const localPlanInputRef = useRef<HTMLInputElement | null>(null);
+    const [pendingDevToggle, setPendingDevToggle] = useState<{ email: string; nombre: string; willGrant: boolean } | null>(null);
     const [showInvoiceModal, setShowInvoiceModal] = useState(false);
     const [vpsHealth, setVpsHealth] = useState<{ checking: boolean; ok?: boolean; status?: number; latencyMs?: number } | null>(null);
 
@@ -942,7 +943,17 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                             Selecciona uno o varios (ej. Daniel + Cristian) para trabajar este proyecto en conjunto.
                         </p>
                         <div className="flex flex-wrap gap-2">
-                            {equipo.map((u) => {
+                            {equipo
+                                .filter((u) => {
+                                    const email = u.email.toLowerCase();
+                                    return (
+                                        email === "daniel.makeiteasy@gmail.com" ||
+                                        email === "cristian.makeiteasy@gmail.com" ||
+                                        u.rol === "desarrollador" ||
+                                        (u.cargo || "").toLowerCase().includes("desarrollador")
+                                    );
+                                })
+                                .map((u) => {
                                 const currentEmails = (proyecto.desarrolladorEmail || "")
                                     .split(",")
                                     .map((s) => s.trim().toLowerCase())
@@ -953,28 +964,13 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                         key={u.id}
                                         type="button"
                                         disabled={proyecto.canEdit === false}
-                                        onClick={async () => {
-                                            const nextEmails = selected
-                                                ? currentEmails.filter((e) => e !== u.email.toLowerCase())
-                                                : [...currentEmails, u.email.toLowerCase()];
-                                            const nextNames = equipo
-                                                .filter((m) => nextEmails.includes(m.email.toLowerCase()))
-                                                .map((m) => m.nombre);
-                                            try {
-                                                await updateProyecto(proyecto.id, {
-                                                    desarrolladorEmail: nextEmails.length > 0 ? nextEmails.join(", ") : null,
-                                                    desarrolladorNombre: nextNames.length > 0 ? nextNames.join(", ") : null,
-                                                });
-                                                setToast({
-                                                    message: nextNames.length > 0
-                                                        ? `Asignado a: ${nextNames.join(", ")}`
-                                                        : "Asignación removida",
-                                                    type: "success",
-                                                });
-                                            } catch {
-                                                setToast({ message: "No tienes permiso para cambiar responsables", type: "error" });
-                                            }
-                                        }}
+                                        onClick={() =>
+                                            setPendingDevToggle({
+                                                email: u.email,
+                                                nombre: u.nombre,
+                                                willGrant: !selected,
+                                            })
+                                        }
                                         className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all disabled:opacity-50 ${
                                             selected
                                                 ? "bg-mie-primary/15 border-mie-primary text-mie-primary"
@@ -1065,6 +1061,46 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                     </div>
                 </form>
             </Modal>
+
+            <ConfirmDialog
+                isOpen={!!pendingDevToggle}
+                title={pendingDevToggle?.willGrant ? "Confirmar acceso al proyecto" : "Quitar acceso al proyecto"}
+                message={
+                    pendingDevToggle?.willGrant
+                        ? `¿Estás seguro de dar acceso a ${pendingDevToggle.nombre} para trabajar este proyecto?`
+                        : `¿Estás seguro de quitar el acceso a ${pendingDevToggle?.nombre} de este proyecto?`
+                }
+                onCancel={() => setPendingDevToggle(null)}
+                onConfirm={async () => {
+                    if (!pendingDevToggle || !proyecto) return;
+                    const targetEmail = pendingDevToggle.email.toLowerCase();
+                    const currentEmails = (proyecto.desarrolladorEmail || "")
+                        .split(",")
+                        .map((s) => s.trim().toLowerCase())
+                        .filter(Boolean);
+                    const nextEmails = pendingDevToggle.willGrant
+                        ? Array.from(new Set([...currentEmails, targetEmail]))
+                        : currentEmails.filter((e) => e !== targetEmail);
+                    const nextNames = equipo
+                        .filter((m) => nextEmails.includes(m.email.toLowerCase()))
+                        .map((m) => m.nombre);
+                    setPendingDevToggle(null);
+                    try {
+                        await updateProyecto(proyecto.id, {
+                            desarrolladorEmail: nextEmails.length > 0 ? nextEmails.join(", ") : null,
+                            desarrolladorNombre: nextNames.length > 0 ? nextNames.join(", ") : null,
+                        });
+                        setToast({
+                            message: nextNames.length > 0
+                                ? `Acceso actualizado: ${nextNames.join(", ")}`
+                                : "Asignación removida",
+                            type: "success",
+                        });
+                    } catch {
+                        setToast({ message: "No tienes permiso para cambiar responsables", type: "error" });
+                    }
+                }}
+            />
 
             {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
             
