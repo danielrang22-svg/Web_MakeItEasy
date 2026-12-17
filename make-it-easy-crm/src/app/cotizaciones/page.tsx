@@ -131,6 +131,7 @@ export default function CotizacionesPage() {
     const [aiContractPrompt, setAiContractPrompt] = useState("");
     const [isAiAssistingContract, setIsAiAssistingContract] = useState(false);
     const [showContractAiBox, setShowContractAiBox] = useState(false);
+    const [contractWorkMode, setContractWorkMode] = useState<"file" | "manual" | "ai">("file");
     const [exportPdfCot, setExportPdfCot] = useState<Cotizacion | null>(null);
 
     function openGenerateContract(cot: Cotizacion, mode: "create" | "update" | "otrosi" = "create") {
@@ -167,6 +168,7 @@ export default function CotizacionesPage() {
         setCopiedContract(false);
         setAiContractPrompt("");
         setShowContractAiBox(false);
+        setContractWorkMode(mode === "update" ? "manual" : "file");
     }
 
     async function handleAiAssistContract() {
@@ -1345,31 +1347,48 @@ export default function CotizacionesPage() {
 
                                 <div className="space-y-1.5">
                                     <label className="block text-xs font-bold uppercase text-muted-foreground">¿Cómo deseas trabajar el documento? *</label>
-                                    <div className={`grid gap-2 text-xs ${(editingContractId || contractTipo === "OTROSI") ? "grid-cols-3" : "grid-cols-2"}`}>
-                                        <button
-                                            type="button"
-                                            onClick={() => { setContractOrigen("AUTOMATICO"); setShowContractAiBox(false); }}
-                                            className={`py-2 px-2.5 rounded-xl font-bold border transition-all ${contractOrigen === "AUTOMATICO" && !showContractAiBox ? "bg-mie-primary/15 border-mie-primary text-mie-primary" : "bg-[#1C2638] border-border text-muted-foreground"}`}
-                                        >
-                                            {(editingContractId || contractTipo === "OTROSI") ? "Cargar Otrosí" : "Crear automático"}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => { setContractOrigen("CARGADO"); setShowContractAiBox(false); }}
-                                            className={`py-2 px-2.5 rounded-xl font-bold border transition-all ${contractOrigen === "CARGADO" && !showContractAiBox ? "bg-mie-primary/15 border-mie-primary text-mie-primary" : "bg-[#1C2638] border-border text-muted-foreground"}`}
-                                        >
-                                            {(editingContractId || contractTipo === "OTROSI") ? "Cargar manual" : "Cargar contrato (PDF/DOCX)"}
-                                        </button>
-                                        {(editingContractId || contractTipo === "OTROSI") && (
+                                    {(editingContractId || contractTipo === "OTROSI") ? (
+                                        <div className="grid grid-cols-3 gap-2 text-xs">
                                             <button
                                                 type="button"
-                                                onClick={() => { setContractOrigen("CARGADO"); setShowContractAiBox(true); }}
-                                                className={`py-2 px-2.5 rounded-xl font-bold border transition-all flex items-center justify-center gap-1 ${showContractAiBox ? "bg-mie-primary/15 border-mie-primary text-mie-primary" : "bg-[#1C2638] border-border text-muted-foreground"}`}
+                                                onClick={() => { setContractOrigen("CARGADO"); setShowContractAiBox(false); setContractWorkMode("file"); }}
+                                                className={`py-2 px-2.5 rounded-xl font-bold border transition-all ${contractOrigen === "CARGADO" && contractWorkMode === "file" ? "bg-mie-primary/15 border-mie-primary text-mie-primary" : "bg-[#1C2638] border-border text-muted-foreground"}`}
+                                            >
+                                                Cargar Otrosí
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => { setContractOrigen("CARGADO"); setShowContractAiBox(false); setContractWorkMode("manual"); }}
+                                                className={`py-2 px-2.5 rounded-xl font-bold border transition-all ${contractOrigen === "CARGADO" && contractWorkMode === "manual" ? "bg-mie-primary/15 border-mie-primary text-mie-primary" : "bg-[#1C2638] border-border text-muted-foreground"}`}
+                                            >
+                                                Cargar manual
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => { setContractOrigen("CARGADO"); setShowContractAiBox(true); setContractWorkMode("ai"); }}
+                                                className={`py-2 px-2.5 rounded-xl font-bold border transition-all flex items-center justify-center gap-1 ${contractWorkMode === "ai" && showContractAiBox ? "bg-mie-primary/15 border-mie-primary text-mie-primary" : "bg-[#1C2638] border-border text-muted-foreground"}`}
                                             >
                                                 <Sparkles size={12} /> Cargar con IA
                                             </button>
-                                        )}
-                                    </div>
+                                        </div>
+                                    ) : (
+                                        <div className="grid grid-cols-2 gap-2 text-xs">
+                                            <button
+                                                type="button"
+                                                onClick={() => { setContractOrigen("AUTOMATICO"); setShowContractAiBox(false); }}
+                                                className={`py-2 px-2.5 rounded-xl font-bold border transition-all ${contractOrigen === "AUTOMATICO" ? "bg-mie-primary/15 border-mie-primary text-mie-primary" : "bg-[#1C2638] border-border text-muted-foreground"}`}
+                                            >
+                                                Crear automático
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => { setContractOrigen("CARGADO"); setShowContractAiBox(false); setContractWorkMode("file"); }}
+                                                className={`py-2 px-2.5 rounded-xl font-bold border transition-all ${contractOrigen === "CARGADO" ? "bg-mie-primary/15 border-mie-primary text-mie-primary" : "bg-[#1C2638] border-border text-muted-foreground"}`}
+                                            >
+                                                Cargar contrato (PDF/DOCX)
+                                            </button>
+                                        </div>
+                                    )}
                                 </div>
 
                                 {showContractAiBox && (editingContractId || contractTipo === "OTROSI") && (
@@ -1398,56 +1417,73 @@ export default function CotizacionesPage() {
                                             >
                                                 {isAiAssistingContract
                                                     ? "Generando..."
-                                                    : editingContractId
-                                                      ? "Actualizar con IA"
-                                                      : "Generar Otrosí IA"}
+                                                    : contractCustomText.trim()
+                                                      ? "Editar con IA"
+                                                      : "Generar con IA"}
                                             </button>
                                         </div>
                                     </div>
                                 )}
 
                                 {contractOrigen === "CARGADO" && (
-                                    <div className="p-3.5 bg-[#1C2638] border border-border rounded-2xl space-y-3">
-                                        <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <label className="text-xs font-bold text-white">
-                                                {editingContractId
-                                                    ? "Cargar contrato actualizado o editar texto:"
-                                                    : contractTipo === "OTROSI"
-                                                      ? "Cargar Otrosí (PDF/DOCX) o redactar:"
-                                                      : "Sube el contrato hecho o modificado por el cliente:"}
-                                            </label>
-                                            <label className="px-3 py-1.5 bg-mie-secondary hover:bg-mie-secondary/90 text-white rounded-xl text-xs font-bold cursor-pointer">
-                                                {isUploadingContractFile ? "Subiendo..." : "Seleccionar PDF / DOCX / TXT"}
+                                    contractWorkMode === "file" ? (
+                                        <div className="p-3.5 bg-[#1C2638] border border-border rounded-2xl space-y-3">
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <label className="text-xs font-bold text-white">
+                                                    {contractTipo === "OTROSI"
+                                                        ? "Cargar Otrosí (PDF/DOCX/TXT):"
+                                                        : "Sube el documento (PDF/DOCX/TXT):"}
+                                                </label>
+                                                <label className="px-3 py-1.5 bg-mie-secondary hover:bg-mie-secondary/90 text-white rounded-xl text-xs font-bold cursor-pointer">
+                                                    {isUploadingContractFile ? "Subiendo..." : "Seleccionar PDF / DOCX / TXT"}
+                                                    <input
+                                                        type="file"
+                                                        accept=".pdf,.docx,.txt"
+                                                        onChange={handleContractFileUpload}
+                                                        className="hidden"
+                                                    />
+                                                </label>
+                                            </div>
+                                            {contractFileName && (
+                                                <p className="text-[11px] text-emerald-400 font-semibold">
+                                                    Archivo listo: {contractFileName}
+                                                </p>
+                                            )}
+                                            <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
                                                 <input
-                                                    type="file"
-                                                    accept=".pdf,.docx,.txt"
-                                                    onChange={handleContractFileUpload}
-                                                    className="hidden"
+                                                    type="checkbox"
+                                                    checked={contractYaFirmado}
+                                                    onChange={(e) => setContractYaFirmado(e.target.checked)}
+                                                    className="rounded border-border"
                                                 />
+                                                Este contrato ya viene firmado por el cliente
                                             </label>
                                         </div>
-                                        {contractFileName && (
-                                            <p className="text-[11px] text-emerald-400 font-semibold">
-                                                Archivo listo: {contractFileName}
-                                            </p>
-                                        )}
-                                        <textarea
-                                            rows={12}
-                                            value={contractCustomText}
-                                            onChange={(e) => setContractCustomText(e.target.value)}
-                                            placeholder="Pega, edita o carga aquí el texto completo del documento..."
-                                            className="w-full min-h-[260px] resize-y px-3 py-2.5 bg-background border border-border rounded-xl text-xs text-foreground font-mono leading-relaxed outline-none"
-                                        />
-                                        <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
-                                            <input
-                                                type="checkbox"
-                                                checked={contractYaFirmado}
-                                                onChange={(e) => setContractYaFirmado(e.target.checked)}
-                                                className="rounded border-border"
+                                    ) : (contractWorkMode === "manual" || (contractWorkMode === "ai" && contractCustomText.trim().length > 0)) ? (
+                                        <div className="p-3.5 bg-[#1C2638] border border-border rounded-2xl space-y-3">
+                                            <label className="text-xs font-bold text-white block">
+                                                {contractWorkMode === "ai"
+                                                    ? "Texto generado (puedes editarlo manualmente o arriba con IA):"
+                                                    : "Redacta o pega el texto del documento:"}
+                                            </label>
+                                            <textarea
+                                                rows={12}
+                                                value={contractCustomText}
+                                                onChange={(e) => setContractCustomText(e.target.value)}
+                                                placeholder="Pega o escribe aquí el texto completo del documento..."
+                                                className="w-full min-h-[260px] resize-y px-3 py-2.5 bg-background border border-border rounded-xl text-xs text-foreground font-mono leading-relaxed outline-none"
                                             />
-                                            Este contrato ya viene firmado por el cliente
-                                        </label>
-                                    </div>
+                                            <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={contractYaFirmado}
+                                                    onChange={(e) => setContractYaFirmado(e.target.checked)}
+                                                    className="rounded border-border"
+                                                />
+                                                Este contrato ya viene firmado por el cliente
+                                            </label>
+                                        </div>
+                                    ) : null
                                 )}
 
                                 <div className="space-y-1.5">
