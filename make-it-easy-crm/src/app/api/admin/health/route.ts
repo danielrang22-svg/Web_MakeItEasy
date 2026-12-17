@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import fs from "node:fs";
+import path from "node:path";
 import prisma from "@/lib/prisma";
 import { verifyAuthRole } from "@/lib/auth";
 import { getDriveParentFolderId, isGoogleDriveConfigured } from "@/lib/drive/googleDrive";
@@ -32,5 +34,24 @@ export async function GET(request: NextRequest) {
     googleDriveConfigured: isGoogleDriveConfigured(),
     googleDriveParentFolderId: getDriveParentFolderId(),
     emailConfigured: isEmailConfigured(),
+    cwd: process.cwd(),
+    staticChunksCount: (() => {
+      try {
+        const dir = path.join(process.cwd(), ".next", "static", "chunks");
+        return fs.existsSync(dir) ? fs.readdirSync(dir).length : -1;
+      } catch {
+        return -2;
+      }
+    })(),
+    deployLogTail: (() => {
+      try {
+        const logPath = "/var/log/mie-crm-deploy.log";
+        if (!fs.existsSync(logPath)) return null;
+        const lines = fs.readFileSync(logPath, "utf-8").trim().split("\n");
+        return lines.slice(-12);
+      } catch {
+        return null;
+      }
+    })(),
   });
 }
