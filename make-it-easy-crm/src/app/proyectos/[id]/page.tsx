@@ -358,7 +358,12 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
             if (!res.ok || !data.success) {
                 throw new Error(data.error || "Error al actualizar _BLUEPRINT/PLAN_DE_TRABAJO.md");
             }
-            setToast({ message: "_BLUEPRINT/PLAN_DE_TRABAJO.md actualizado en GitHub", type: "success" });
+            setToast({
+                message: data.updated
+                    ? "_BLUEPRINT/PLAN_DE_TRABAJO.md actualizado en GitHub"
+                    : data.reason || "El plan en GitHub ya está al día",
+                type: data.updated ? "success" : "info",
+            });
         } catch (e: unknown) {
             setToast({ message: e instanceof Error ? e.message : "Error al actualizar plan", type: "error" });
         } finally {
