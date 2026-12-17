@@ -43,6 +43,7 @@ export default function ProyectosPage() {
     const [currentUser, setCurrentUser] = useState<{ email: string; nombre: string; role: string } | null>(null);
     const [cristianDelegated, setCristianDelegated] = useState(false);
     const [delegationBusy, setDelegationBusy] = useState(false);
+    const [delegationEndDate, setDelegationEndDate] = useState("");
 
     const loadDelegationState = async () => {
         try {
@@ -77,6 +78,7 @@ export default function ProyectosPage() {
                     delegadoEmail: "cristian.makeiteasy@gmail.com",
                     activo: activate,
                     motivo: "Vacaciones / Reemplazo",
+                    ...(activate && delegationEndDate ? { fechaFin: delegationEndDate } : {}),
                 }),
             });
             const json = await res.json().catch(() => ({}));
@@ -217,15 +219,29 @@ export default function ProyectosPage() {
                                 {delegationBusy ? "Actualizando..." : "✈️ Vacaciones activas (Cristian Editor) • Revocar"}
                             </button>
                         ) : (
-                            <button
-                                type="button"
-                                disabled={delegationBusy}
-                                onClick={() => void handleToggleDelegation(true)}
-                                className="px-3 py-2 rounded-xl text-xs font-bold bg-card border border-border hover:border-mie-primary text-foreground transition-all"
-                            >
-                                {delegationBusy ? "Activando..." : "✈️ Dar acceso editor a Cristian (Vacaciones)"}
-                            </button>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                                <input
+                                    type="date"
+                                    value={delegationEndDate}
+                                    onChange={(e) => setDelegationEndDate(e.target.value)}
+                                    title="Fecha límite opcional de vacaciones"
+                                    className="px-2 py-1.5 rounded-xl text-xs bg-card border border-border text-muted-foreground outline-none"
+                                />
+                                <button
+                                    type="button"
+                                    disabled={delegationBusy}
+                                    onClick={() => void handleToggleDelegation(true)}
+                                    className="px-3 py-2 rounded-xl text-xs font-bold bg-card border border-border hover:border-mie-primary text-foreground transition-all"
+                                >
+                                    {delegationBusy ? "Activando..." : "✈️ Dar acceso editor a Cristian (Vacaciones)"}
+                                </button>
+                            </div>
                         )
+                    )}
+                    {currentUser && currentUser.role !== "admin" && cristianDelegated && (
+                        <span className="px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                            ✈️ Daniel te delegó acceso de editor temporal (Vacaciones)
+                        </span>
                     )}
                     <div className="flex bg-muted p-1 rounded-xl w-full sm:w-auto">
                     <button 
