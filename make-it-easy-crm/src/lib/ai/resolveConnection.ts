@@ -1,0 +1,67 @@
+import prisma from "@/lib/prisma";
+
+const PROVIDER_BASE_URLS: Record<string, string | undefined> = {
+  openai: undefined,
+  deepseek: "https://api.deepseek.com",
+  gemini: "https://generativelanguage.googleapis.com/v1beta/openai/",
+  openrouter: "https://openrouter.ai/api/v1",
+};
+
+export interface ResolvedAiConnection {
+  apiKey: string;
+  proveedor: string;
+  modelo: string;
+  baseURL?: string;
+}
+
+export function isPlaceholderApiKey(key?: string | null): boolean {
+  if (!key) return true;
+  const upper = key.trim().toUpperCase();
+  return (
+    upper.length < 10 ||
+    upper.includes("COLOCA") ||
+    upper.includes("AQUI_TU_API_KEY") ||
+    upper.startsWith("SK-COLOCA")
+  );
+}
+
+/**
+ * Resolves the active AI connection from:
+ * 1) Active Agent's linked AiConnection
+ * 2) Any valid AiConnection in DB (DeepSeek, OpenAI, Gemini, OpenRouter, etc.)
+ * 3) process.env.OPENAI_API_KEY fallback
+ */
+export async function resolveActiveAiConnection(
+  defaultModel = "gpt-4o-mini"
+): Promise<ResolvedAiConnection | null> {
+  const activeAgent = await prisma.agent.findFirst({
+    where: { activo: true },
+    include: { conexion: true },
+  });
+
+  const conn =
+    (activeAgent?.conexion && !isPlaceholderApiKey(activeAgent.conexion.apiKey)
+      ? activeAgent.conexion
+      : null) || (await prisma.aiConnection.findFirst());
+
+  if (conn && !isPlaceholderApiKey(conn.apiKey)) {
+    const proveedor = conn.proveedor || "openai";
+    return {
+      apiKey: conn.apiKey.trim(),
+      proveedor,
+      modelo: conn.modelo || defaultModel,
+      baseURL: conn.baseUrl || PROVIDER_BASE_URLS[proveedor],
+    };
+  }
+
+  const envKey = process.env.OPENAI_API_KEY?.trim();
+  if (envKey && !isPlaceholderApiKey(envKey)) {
+    return {
+      apiKey: envKey,
+      proveedor: "openai",
+      modelo: defaultModel,
+    };
+  }
+
+  return null;
+}

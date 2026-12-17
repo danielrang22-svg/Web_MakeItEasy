@@ -16,9 +16,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "No se proporcionaron archivos." }, { status: 400 });
     }
 
-    const aiConn = await prisma.aiConnection.findFirst({
-      where: { proveedor: "openai" }
-    });
+    const aiConn = await prisma.aiConnection.findFirst();
 
     let apiKey = aiConn?.apiKey;
     if (!apiKey) {
