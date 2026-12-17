@@ -453,7 +453,7 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
             )}
 
             {/* Metrics Dashboard Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
                 {/* Progress Card */}
                 <div className="p-4 bg-card ring-1 ring-border rounded-2xl flex flex-col justify-between shadow-sm">
                     <div>
@@ -465,23 +465,6 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                     </div>
                     <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden mt-3">
                         <div className="h-full bg-mie-blue rounded-full transition-all duration-500" style={{ width: `${tasksProgress}%` }}></div>
-                    </div>
-                </div>
-
-                {/* Integration Flows Summary */}
-                <div className="p-4 bg-card ring-1 ring-border rounded-2xl flex flex-col justify-between shadow-sm">
-                    <div>
-                        <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider mb-1">Flujos (Automations)</p>
-                        <div className="flex gap-3 mt-1">
-                            <div className="text-center flex-1 py-1 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 rounded-lg">
-                                <span className="text-sm font-bold block">{flows.filter(f => f.estado === "ACTIVO").length}</span>
-                                <span className="text-[9px] uppercase font-bold opacity-80">Activos</span>
-                            </div>
-                            <div className="text-center flex-1 py-1 bg-amber-50 dark:bg-amber-950/20 text-amber-600 rounded-lg">
-                                <span className="text-sm font-bold block">{flows.filter(f => f.estado === "PAUSADO").length}</span>
-                                <span className="text-[9px] uppercase font-bold opacity-80">Pausa</span>
-                            </div>
-                        </div>
                     </div>
                 </div>
 
@@ -660,12 +643,6 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                     )}
                 </button>
                 <button 
-                    onClick={() => setActiveTab("flows")}
-                    className={`pb-3 text-xs sm:text-sm font-bold flex items-center gap-2 border-b-2 shrink-0 transition-colors ${activeTab === "flows" ? "border-mie-primary text-mie-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-                >
-                    <Activity size={16}/> Integraciones n8n
-                </button>
-                <button 
                     onClick={() => setActiveTab("github")}
                     className={`pb-3 text-xs sm:text-sm font-bold flex items-center gap-2 border-b-2 shrink-0 transition-colors ${activeTab === "github" ? "border-mie-primary text-mie-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
                 >
@@ -794,77 +771,6 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                             onProyectoUpdated={(patch) => setProyecto((prev) => (prev ? { ...prev, ...patch } : prev))}
                             onTaskClick={(t) => setSelectedTask(t)}
                         />
-                    )}
-
-                    {activeTab === "flows" && (
-                        <div className="bg-card ring-1 ring-border rounded-3xl p-6 shadow-sm min-h-[500px]">
-                            <div className="flex items-center justify-between mb-6">
-                                <div>
-                                    <h2 className="text-lg font-bold flex items-center gap-2">
-                                        <Activity size={20} className="text-mie-blue" />
-                                        Orquestador de Integraciones
-                                    </h2>
-                                    <p className="text-xs text-muted-foreground mt-0.5">Monitoreo de agentes y sincronizadores n8n/Make en producción</p>
-                                </div>
-                                <button 
-                                    onClick={openCreateFlow}
-                                    className="bg-mie-blue/10 hover:bg-mie-blue/20 text-mie-blue px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 border border-mie-blue/10 transition-colors"
-                                >
-                                    <Plus size={14} /> Nuevo Flujo
-                                </button>
-                            </div>
-
-                            <div className="space-y-4">
-                                {flows.map((flow) => {
-                                    const isAct = flow.estado === "ACTIVO";
-                                    const isErr = flow.estado === "ERROR";
-                                    return (
-                                        <div key={flow.id} className="p-4 border border-border rounded-2xl bg-card hover:border-mie-blue/30 transition-all flex flex-col md:flex-row justify-between items-start md:items-center gap-4 relative group">
-                                            <div className="space-y-1.5">
-                                                <div className="flex items-center gap-2 flex-wrap">
-                                                    <span className="font-bold text-sm text-foreground">{flow.nombre}</span>
-                                                    <span className="text-[10px] bg-muted text-muted-foreground px-2 py-0.5 rounded-full font-semibold">{flow.tipo}</span>
-                                                    <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase flex items-center gap-1 ${
-                                                        isAct ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/20' : 
-                                                        isErr ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/20' : 'bg-amber-50 text-amber-600 dark:bg-amber-950/20'
-                                                    }`}>
-                                                        <span className={`w-1.5 h-1.5 rounded-full ${isAct ? 'bg-emerald-500 animate-pulse' : isErr ? 'bg-rose-500 animate-ping' : 'bg-amber-500'}`}></span>
-                                                        {flow.estado}
-                                                    </span>
-                                                </div>
-                                                {flow.notas && <p className="text-xs text-muted-foreground">{flow.notas}</p>}
-                                                <div className="flex items-center gap-4 pt-1 text-[11px] text-muted-foreground">
-                                                    <span>Ejecuciones (24h): <strong className="text-foreground">{flow.ejecuciones24h}</strong></span>
-                                                    <span>Tasa Éxito: <strong className={flow.tasaExito < 98 ? "text-amber-500" : "text-emerald-500"}>{flow.tasaExito}%</strong></span>
-                                                    <span>Tiempo prom: <strong className="text-foreground">{flow.tiempoPromedio}s</strong></span>
-                                                </div>
-                                            </div>
-
-                                            <div className="flex items-center gap-2 w-full md:w-auto justify-end">
-                                                <button onClick={() => toggleFlowStatus(flow)} className={`p-2 rounded-xl border border-border hover:bg-muted transition-colors ${isAct ? "text-amber-500" : "text-emerald-600"}`}>
-                                                    {isAct ? <Pause size={14} /> : <Play size={14} />}
-                                                </button>
-                                                <button onClick={() => openEditFlow(flow)} className="p-2 rounded-xl border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
-                                                    <Edit2 size={14} />
-                                                </button>
-                                                <button onClick={() => handleDeleteFlow(flow.id)} className="p-2 rounded-xl border border-border hover:bg-rose-50 dark:hover:bg-rose-950/20 text-red-500 transition-colors">
-                                                    <Trash2 size={14} />
-                                                </button>
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                                {flows.length === 0 && (
-                                    <div className="text-center py-10 bg-muted/10 border border-dashed border-border rounded-2xl">
-                                        <Wrench size={32} className="mx-auto mb-2 text-muted-foreground opacity-30" />
-                                        <p className="text-muted-foreground text-xs font-semibold">No se han registrado flujos de integración.</p>
-                                        <button onClick={openCreateFlow} className="mt-2 text-xs font-bold text-mie-blue hover:underline">
-                                            Crear primer flujo ahora
-                                        </button>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
                     )}
 
                     {activeTab === "github" && (

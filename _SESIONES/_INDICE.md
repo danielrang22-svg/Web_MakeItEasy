@@ -4,6 +4,7 @@
 
 | Fecha | Archivo | Tema | Resultado |
 |---|---|---|---|
+| 2026-12-17 13:52 | 2026-12-17_1352_finanzas-unificadas-y-proyectos.md | Finanzas unificadas con categorías, limpieza Flujos/n8n y botones Otrosí | Desplegado en producción |
 | 2026-12-17 13:41 | 2026-12-17_1341_otrosi-y-export-pdf.md | Otrosí dentro de Actualizar Contrato y selector Cotización/Contrato en Exportar PDF | Desplegado en producción |
 | 2026-12-17 13:26 | 2026-12-17_1326_contactos-sync-leads.md | Sincronización de Leads a Contactos y normalización de `tags` | Fix + 91/91 tests; PR en `bugfix/contactos-sync-leads` |
 | 2026-12-16 11:15 | 2026-12-16_1115_web-seo-estrategico.md | Posicionamiento estratégico, SEO y diseño web (PR #28/#29/#30) | Desplegado en `makeiteasycol.com`; 3/3 i18n y 5/5 SEO OK |

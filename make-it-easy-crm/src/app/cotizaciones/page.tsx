@@ -1351,14 +1351,14 @@ export default function CotizacionesPage() {
                                             onClick={() => { setContractOrigen("AUTOMATICO"); setShowContractAiBox(false); }}
                                             className={`py-2 px-2.5 rounded-xl font-bold border transition-all ${contractOrigen === "AUTOMATICO" && !showContractAiBox ? "bg-mie-primary/15 border-mie-primary text-mie-primary" : "bg-[#1C2638] border-border text-muted-foreground"}`}
                                         >
-                                            Crear automático
+                                            {(editingContractId || contractTipo === "OTROSI") ? "Cargar Otrosí" : "Crear automático"}
                                         </button>
                                         <button
                                             type="button"
                                             onClick={() => { setContractOrigen("CARGADO"); setShowContractAiBox(false); }}
                                             className={`py-2 px-2.5 rounded-xl font-bold border transition-all ${contractOrigen === "CARGADO" && !showContractAiBox ? "bg-mie-primary/15 border-mie-primary text-mie-primary" : "bg-[#1C2638] border-border text-muted-foreground"}`}
                                         >
-                                            {editingContractId ? "Cargar / editar manual" : contractTipo === "OTROSI" ? "Cargar Otrosí manual" : "Cargar contrato (PDF/DOCX)"}
+                                            {(editingContractId || contractTipo === "OTROSI") ? "Cargar manual" : "Cargar contrato (PDF/DOCX)"}
                                         </button>
                                         {(editingContractId || contractTipo === "OTROSI") && (
                                             <button
@@ -1366,7 +1366,7 @@ export default function CotizacionesPage() {
                                                 onClick={() => { setContractOrigen("CARGADO"); setShowContractAiBox(true); }}
                                                 className={`py-2 px-2.5 rounded-xl font-bold border transition-all flex items-center justify-center gap-1 ${showContractAiBox ? "bg-mie-primary/15 border-mie-primary text-mie-primary" : "bg-[#1C2638] border-border text-muted-foreground"}`}
                                             >
-                                                <Sparkles size={12} /> {editingContractId ? "Actualizar con IA" : "Generar Otrosí IA"}
+                                                <Sparkles size={12} /> Cargar con IA
                                             </button>
                                         )}
                                     </div>

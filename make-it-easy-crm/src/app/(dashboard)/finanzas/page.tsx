@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { formatCurrency } from "@/lib/constants";
 import { DollarSign, TrendingUp, TrendingDown, RefreshCw, BarChart } from "lucide-react";
 import { Toast } from "@/components/ui/SharedUI";
+import IngresosPanel from "@/components/proyectos/IngresosPanel";
+import GastosPanel from "@/components/proyectos/GastosPanel";
 
 interface ReporteData {
   targetCurrency: string;
@@ -168,6 +170,21 @@ export default function FinanzasPage() {
                   )}
                 </tbody>
               </table>
+            </div>
+          </div>
+          {/* Ingresos y Compras/Costos unificados (igual que Finanzas de Proyectos) */}
+          <div className="space-y-6">
+            <div className="bg-card ring-1 ring-border rounded-3xl p-6 shadow-sm">
+              <IngresosPanel
+                monedaBase={currency}
+                onChanged={() => fetchReporte(currency)}
+              />
+            </div>
+            <div className="bg-card ring-1 ring-border rounded-3xl p-6 shadow-sm">
+              <GastosPanel
+                moneda={currency}
+                onChanged={() => fetchReporte(currency)}
+              />
             </div>
           </div>
         </>

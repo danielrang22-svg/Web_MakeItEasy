@@ -1,5 +1,5 @@
 # Plan de Trabajo: Web_MakeItEasy
-Actualizado: 2026-12-17 13:41 | Sesión: 2026-12-17_1341_otrosi-y-export-pdf.md
+Actualizado: 2026-12-17 13:52 | Sesión: 2026-12-17_1352_finanzas-unificadas-y-proyectos.md
 **Generado:** 2026-12-17 | **Inicio estimado:** según estado actual
 **Velocidad asumida:** [N] puntos / semana (ajustable según el equipo)
 
@@ -123,3 +123,4 @@ Sitio público de Make It Easy y CRM interno (leads, cotizaciones, proyectos y R
 | 2026-12-17 12:48 | normalizacion-v1-25 | Plan creado desde _SESIONES/00_ESTADO_ACTUAL.md (normalización V1.25) | — |
 | 2026-12-17 13:26 | 2026-12-17_1326_contactos-sync-leads.md | Fix: sincronización automática de Leads → Contactos y normalización de `tags` (`bugfix/contactos-sync-leads`) | — |
 | 2026-12-17 13:41 | 2026-12-17_1341_otrosi-y-export-pdf.md | Otrosí dentro de Actualizar Contrato y selector Cotización/Contrato en Exportar PDF | — |
+| 2026-12-17 13:52 | 2026-12-17_1352_finanzas-unificadas-y-proyectos.md | Finanzas unificadas (Compras + Ingresos + categorías), quitar Flujos/n8n y 3 botones Otrosí | — |

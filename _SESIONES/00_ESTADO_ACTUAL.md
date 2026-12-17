@@ -1,5 +1,5 @@
 # Estado actual — Web_MakeItEasy
-Actualizado: 2026-12-17 13:41 | Sesión: 2026-12-17_1341_otrosi-y-export-pdf.md
+Actualizado: 2026-12-17 13:52 | Sesión: 2026-12-17_1352_finanzas-unificadas-y-proyectos.md
 
 ## Objetivo del proyecto
 Sitio público de Make It Easy y CRM interno (leads, cotizaciones, proyectos y Radar de prospección).
