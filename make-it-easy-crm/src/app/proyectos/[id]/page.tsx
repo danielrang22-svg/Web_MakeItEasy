@@ -157,10 +157,10 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                 setIsSyncingPlan(false);
                 return;
             }
-            setToast({
-                message: err instanceof Error ? err.message : "Error al leer _BLUEPRINT/PLAN_DE_TRABAJO.md de la carpeta",
-                type: "error",
-            });
+            // Chrome/Edge bloquean showDirectoryPicker en carpetas de OneDrive/sistema: usar selector de archivo directo
+            setIsSyncingPlan(false);
+            localPlanInputRef.current?.click();
+            return;
         } finally {
             setIsSyncingPlan(false);
         }
@@ -247,10 +247,10 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                 setIsSyncingPlan(false);
                 return;
             }
-            setToast({
-                message: err instanceof Error ? err.message : "Error al leer _BLUEPRINT/PLAN_DE_TRABAJO.md de la carpeta",
-                type: "error",
-            });
+            // Chrome/Edge bloquean showDirectoryPicker en carpetas de OneDrive/sistema: usar selector de archivo directo
+            setIsSyncingPlan(false);
+            localPlanInputRef.current?.click();
+            return;
         } finally {
             setIsSyncingPlan(false);
         }
@@ -557,10 +557,10 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                 setIsSyncingPlan(false);
                 return;
             }
-            setToast({
-                message: err instanceof Error ? err.message : "Error al leer _BLUEPRINT/PLAN_DE_TRABAJO.md de la carpeta",
-                type: "error",
-            });
+            // Chrome/Edge bloquean showDirectoryPicker en carpetas de OneDrive/sistema: usar selector de archivo directo
+            setIsSyncingPlan(false);
+            localPlanInputRef.current?.click();
+            return;
         } finally {
             setIsSyncingPlan(false);
         }
@@ -1161,10 +1161,10 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                 setIsSyncingPlan(false);
                 return;
             }
-            setToast({
-                message: err instanceof Error ? err.message : "Error al leer _BLUEPRINT/PLAN_DE_TRABAJO.md de la carpeta",
-                type: "error",
-            });
+            // Chrome/Edge bloquean showDirectoryPicker en carpetas de OneDrive/sistema: usar selector de archivo directo
+            setIsSyncingPlan(false);
+            localPlanInputRef.current?.click();
+            return;
         } finally {
             setIsSyncingPlan(false);
         }
@@ -1220,10 +1220,10 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                 setIsSyncingPlan(false);
                 return;
             }
-            setToast({
-                message: err instanceof Error ? err.message : "Error al leer _BLUEPRINT/PLAN_DE_TRABAJO.md de la carpeta",
-                type: "error",
-            });
+            // Chrome/Edge bloquean showDirectoryPicker en carpetas de OneDrive/sistema: usar selector de archivo directo
+            setIsSyncingPlan(false);
+            localPlanInputRef.current?.click();
+            return;
         } finally {
             setIsSyncingPlan(false);
         }
