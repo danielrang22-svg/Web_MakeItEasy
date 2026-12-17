@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, use } from "react";
+import { useEffect, useRef, useState, use } from "react";
 import { useRouter } from "next/navigation";
 import { useProyectosStore } from "@/lib/state/proyectosStore";
 import { useTareasStore, Tarea } from "@/lib/state/tareasStore";
@@ -71,6 +71,9 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
     const [showAiTask, setShowAiTask] = useState(false);
     const [selectedTask, setSelectedTask] = useState<Tarea | null>(null);
     const [isSyncingPlan, setIsSyncingPlan] = useState(false);
+    const [autoSyncMinutes, setAutoSyncMinutes] = useState<number>(2);
+    const [lastPlanAutoSync, setLastPlanAutoSync] = useState<string | null>(null);
+    const localPlanInputRef = useRef<HTMLInputElement | null>(null);
     const [showInvoiceModal, setShowInvoiceModal] = useState(false);
     const [vpsHealth, setVpsHealth] = useState<{ checking: boolean; ok?: boolean; status?: number; latencyMs?: number } | null>(null);
 
@@ -115,6 +118,30 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
             window.removeEventListener("focus", refreshTasks);
         };
     }, [id, loadTareas, loadMilestones]);
+
+    // Auto-sync periódico del PLAN_DE_TRABAJO.md desde GitHub cada X minutos
+    useEffect(() => {
+        if (!proyecto?.githubRepo || proyecto.canEdit === false || autoSyncMinutes <= 0) return;
+        const runAutoPlanSync = async () => {
+            if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+            try {
+                const res = await fetch(`/api/proyectos/${proyecto.id}/sync-plan`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ mode: "sync", silent: true }),
+                });
+                if (res.ok) {
+                    setLastPlanAutoSync(new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" }));
+                    loadTareas(proyecto.id);
+                    loadMilestones(proyecto.id);
+                }
+            } catch {
+                // ignore transient network errors
+            }
+        };
+        const interval = setInterval(() => void runAutoPlanSync(), autoSyncMinutes * 60 * 1000);
+        return () => clearInterval(interval);
+    }, [proyecto?.id, proyecto?.githubRepo, proyecto?.canEdit, autoSyncMinutes, loadTareas, loadMilestones]);
 
     const projectGastos = gastos.filter(g => g.proyectoId === id);
     const totalCostos = projectGastos.reduce((sum, g) => sum + g.monto, 0);
@@ -310,6 +337,39 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
             }
         } catch (e: any) {
             setToast({ message: e.message || "Error al sincronizar plan", type: "error" });
+        } finally {
+            setIsSyncingPlan(false);
+        }
+    };
+
+    const handleSyncPlanFromLocalFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (!file || !proyecto) return;
+        setIsSyncingPlan(true);
+        try {
+            const markdown = await file.text();
+            const res = await fetch(`/api/proyectos/${proyecto.id}/sync-plan`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ markdown }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                throw new Error(data.error || "No se pudo sincronizar el archivo local");
+            }
+            setLastPlanAutoSync(new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" }));
+            setToast({
+                message: `Plan local sincronizado: ${data.phasesSynced} fases, ${data.tasksSynced} tareas`,
+                type: "success",
+            });
+            loadTareas(proyecto.id);
+            loadMilestones(proyecto.id);
+        } catch (err: unknown) {
+            setToast({
+                message: err instanceof Error ? err.message : "Error cargando plan local",
+                type: "error",
+            });
         } finally {
             setIsSyncingPlan(false);
         }
@@ -711,7 +771,28 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                             <List size={14} />
                                         </button>
                                     </div>
-                                    {proyecto.githubRepo && (
+                                    {proyecto.canEdit !== false && (
+                                        <>
+                                            <input
+                                                ref={localPlanInputRef}
+                                                type="file"
+                                                accept=".md,text/markdown"
+                                                className="hidden"
+                                                onChange={(e) => void handleSyncPlanFromLocalFile(e)}
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => localPlanInputRef.current?.click()}
+                                                disabled={isSyncingPlan}
+                                                title="Cargar _BLUEPRINT/PLAN_DE_TRABAJO.md desde tu carpeta local"
+                                                className="bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-500 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors"
+                                            >
+                                                <FolderOpen size={14} />
+                                                <span className="hidden sm:inline">Desde local</span>
+                                            </button>
+                                        </>
+                                    )}
+                                    {proyecto.githubRepo && proyecto.canEdit !== false && (
                                         <>
                                             <button 
                                                 type="button"
@@ -722,6 +803,17 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                                 {isSyncingPlan ? <Loader2 size={14} className="animate-spin" /> : <Github size={14} />}
                                                 <span className="hidden sm:inline">{isSyncingPlan ? "Sincronizando..." : "Sincronizar Plan"}</span>
                                             </button>
+                                            <select
+                                                value={autoSyncMinutes}
+                                                onChange={(e) => setAutoSyncMinutes(Number(e.target.value))}
+                                                title={lastPlanAutoSync ? `Último auto-sync: ${lastPlanAutoSync}` : "Frecuencia de revisión automática del plan en GitHub"}
+                                                className="px-2 py-1.5 rounded-xl text-[11px] font-bold bg-muted/60 border border-border text-muted-foreground outline-none"
+                                            >
+                                                <option value={2}>Auto: 2m</option>
+                                                <option value={5}>Auto: 5m</option>
+                                                <option value={10}>Auto: 10m</option>
+                                                <option value={0}>Manual</option>
+                                            </select>
                                             {missingPlanInGithub && (
                                                 <button
                                                     type="button"

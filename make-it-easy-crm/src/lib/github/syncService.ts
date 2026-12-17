@@ -124,7 +124,7 @@ export function parsePlanMarkdown(markdown: string): ParsedPhase[] {
   return phases;
 }
 
-export async function fetchPlanFromGithub(repo: string): Promise<string> {
+export async function fetchPlanFromGithub(repo: string, ref?: string): Promise<string> {
   const token = process.env.GITHUB_TOKEN;
   if (!token) {
     throw new Error("GITHUB_TOKEN no configurado en el servidor");
@@ -134,10 +134,17 @@ export async function fetchPlanFromGithub(repo: string): Promise<string> {
     "Authorization": `Bearer ${token}`,
     "Accept": "application/vnd.github.v3+json",
   };
+  const refQuery = ref ? `?ref=${encodeURIComponent(ref)}` : "";
 
-  let res = await fetch(`https://api.github.com/repos/${repo}/contents/_BLUEPRINT/PLAN_DE_TRABAJO.md`, { headers });
+  let res = await fetch(`https://api.github.com/repos/${repo}/contents/_BLUEPRINT/PLAN_DE_TRABAJO.md${refQuery}`, {
+    headers,
+    cache: "no-store",
+  });
   if (!res.ok) {
-    res = await fetch(`https://api.github.com/repos/${repo}/contents/PLAN_DE_TRABAJO.md`, { headers });
+    res = await fetch(`https://api.github.com/repos/${repo}/contents/PLAN_DE_TRABAJO.md${refQuery}`, {
+      headers,
+      cache: "no-store",
+    });
   }
 
   if (!res.ok) {

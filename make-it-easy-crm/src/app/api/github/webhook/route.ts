@@ -189,33 +189,32 @@ export async function POST(request: NextRequest) {
         });
       }
       
-      if (ref === `refs/heads/${defaultBranch}` || ref === "refs/heads/main" || ref === "refs/heads/master") {
-        const hasPlanUpdate = payload.commits.some((c: any) => 
-          c.added?.some((f: string) => f.includes("PLAN_DE_TRABAJO.md")) ||
-          c.modified?.some((f: string) => f.includes("PLAN_DE_TRABAJO.md"))
-        );
-        
-        if (hasPlanUpdate && project && project.githubRepo && !isCrmAutoSyncCommit) {
-            console.log(`[GitHub Webhook] Push detectado con actualización de plan de trabajo en ${repoFullName}. Sincronizando...`);
-            const { fetchPlanFromGithub, parsePlanMarkdown, syncPlanToDb } = await import("@/lib/github/syncService");
-            
-            try {
-              const markdown = await fetchPlanFromGithub(project.githubRepo);
-              const phases = parsePlanMarkdown(markdown);
-              if (phases.length > 0) {
-                const res = await syncPlanToDb(project.id, phases);
-                console.log(`[GitHub Webhook] Sync exitoso para ${project.id}:`, res);
-                await recordProjectEvent({
-                  proyectoId: project.id,
-                  autorNombre: "GitHub Sync",
-                  autorEmail: "github-webhook@makeiteasycol.com",
-                  entrada: `PLAN_DE_TRABAJO.md sincronizado (${res.phasesSynced} fases, ${res.tasksSynced} tareas sincronizadas, ${res.tasksDeleted} eliminadas).`,
-                  webhookEvent: "github.plan_synced",
-                });
-              }
-            } catch (err) {
-              console.error(`[GitHub Webhook] Error sincronizando plan para ${project.id}:`, err);
-            }
+      const hasPlanUpdate = payload.commits.some((c: any) =>
+        c.added?.some((f: string) => f.includes("PLAN_DE_TRABAJO.md")) ||
+        c.modified?.some((f: string) => f.includes("PLAN_DE_TRABAJO.md"))
+      );
+
+      if (hasPlanUpdate && project && project.githubRepo && !isCrmAutoSyncCommit) {
+        const pushBranch = (ref || "").replace("refs/heads/", "") || defaultBranch || "main";
+        console.log(`[GitHub Webhook] Push detectado con actualización de plan de trabajo en ${repoFullName} (${pushBranch}). Sincronizando...`);
+        const { fetchPlanFromGithub, parsePlanMarkdown, syncPlanToDb } = await import("@/lib/github/syncService");
+
+        try {
+          const markdown = await fetchPlanFromGithub(project.githubRepo, pushBranch);
+          const phases = parsePlanMarkdown(markdown);
+          if (phases.length > 0) {
+            const res = await syncPlanToDb(project.id, phases);
+            console.log(`[GitHub Webhook] Sync exitoso para ${project.id} (${pushBranch}):`, res);
+            await recordProjectEvent({
+              proyectoId: project.id,
+              autorNombre: "GitHub Sync",
+              autorEmail: "github-webhook@makeiteasycol.com",
+              entrada: `PLAN_DE_TRABAJO.md sincronizado desde ${pushBranch} (${res.phasesSynced} fases, ${res.tasksSynced} tareas sincronizadas, ${res.tasksDeleted} eliminadas).`,
+              webhookEvent: "github.plan_synced",
+            });
+          }
+        } catch (err) {
+          console.error(`[GitHub Webhook] Error sincronizando plan para ${project.id}:`, err);
         }
       }
     }
