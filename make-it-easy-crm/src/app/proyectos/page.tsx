@@ -3,9 +3,9 @@
 import { useEffect, useState, useMemo } from "react";
 import { useProyectosStore } from "@/lib/state/proyectosStore";
 import { EstadoProyecto, Proyecto } from "@/lib/types";
-import { Toast, ConfirmDialog } from "@/components/ui/SharedUI";
+import { Toast, ConfirmDialog, Modal } from "@/components/ui/SharedUI";
 import {
-    Search, FolderKanban, Trash2, Filter, X, ArrowRight,
+    Search, FolderKanban, Trash2, Filter, X, ArrowRight, KeyRound, User,
     PlayCircle, CheckCircle, Package, Clock, ArrowUpDown, ChevronDown, Layers, Activity
 } from "lucide-react";
 import Link from "next/link";
@@ -32,7 +32,7 @@ export default function ProyectosPage() {
     const [filterEstado, setFilterEstado] = useState<EstadoProyecto | "">("");
     const [filterCliente, setFilterCliente] = useState("");
     const [filterDev, setFilterDev] = useState("");
-    const [viewMode, setViewMode] = useState<"kanban" | "tarjetas" | "lista">("tarjetas");
+    const [viewMode, setViewMode] = useState<"kanban" | "tarjetas" | "lista">("lista");
     const [sortField, setSortField] = useState<SortField>("fecha");
     const [sortDir, setSortDir] = useState<SortDir>("desc");
     const [showSortMenu, setShowSortMenu] = useState(false);
@@ -41,7 +41,10 @@ export default function ProyectosPage() {
     const [toast, setToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
     const [onlyShared, setOnlyShared] = useState(false);
     const [currentUser, setCurrentUser] = useState<{ email: string; nombre: string; role: string } | null>(null);
-    const [cristianDelegated, setCristianDelegated] = useState(false);
+    const [activeDelegations, setActiveDelegations] = useState<Array<{ id: string; otorgadoPorEmail: string; delegadoEmail: string; motivo: string; fechaFin: string | null }>>([]);
+    const [equipo, setEquipo] = useState<Array<{ id: string; nombre: string; email: string; rol: string; cargo: string }>>([]);
+    const [showAccessModal, setShowAccessModal] = useState(false);
+    const [selectedDelegateEmail, setSelectedDelegateEmail] = useState("");
     const [delegationBusy, setDelegationBusy] = useState(false);
     const [delegationEndDate, setDelegationEndDate] = useState("");
 
@@ -51,11 +54,9 @@ export default function ProyectosPage() {
             if (!res.ok) return;
             const json = await res.json();
             if (json.currentUser) setCurrentUser(json.currentUser);
-            const active = Array.isArray(json.delegaciones) && json.delegaciones.some(
-                (d: { delegadoEmail: string; activo: boolean }) =>
-                    d.activo && d.delegadoEmail.toLowerCase() === "cristian.makeiteasy@gmail.com"
-            );
-            setCristianDelegated(active);
+            if (Array.isArray(json.delegaciones)) {
+                setActiveDelegations(json.delegaciones);
+            }
         } catch {
             // ignore
         }
@@ -66,30 +67,42 @@ export default function ProyectosPage() {
         loadOrdenes();
         loadCotizaciones();
         void loadDelegationState();
+        fetch("/api/usuarios/equipo")
+            .then((r) => (r.ok ? r.json() : []))
+            .then((list) => {
+                if (Array.isArray(list)) setEquipo(list);
+            })
+            .catch(() => {});
     }, [loadProyectos, loadOrdenes, loadCotizaciones]);
 
-    const handleToggleDelegation = async (activate: boolean) => {
+    const handleToggleDelegation = async (delegadoEmail: string, activate: boolean) => {
+        if (!delegadoEmail) return;
         setDelegationBusy(true);
         try {
             const res = await fetch("/api/proyectos/delegacion", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    delegadoEmail: "cristian.makeiteasy@gmail.com",
+                    delegadoEmail,
                     activo: activate,
                     motivo: "Vacaciones / Reemplazo",
                     ...(activate && delegationEndDate ? { fechaFin: delegationEndDate } : {}),
                 }),
             });
             const json = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(json.error || "Error actualizando delegación");
-            setCristianDelegated(activate);
+            if (!res.ok) throw new Error(json.error || "Error actualizando acceso");
+            await loadDelegationState();
+            const devName = equipo.find((u) => u.email.toLowerCase() === delegadoEmail.toLowerCase())?.nombre || delegadoEmail;
             setToast({
                 message: activate
-                    ? "Acceso de editor otorgado a Cristian en todos tus proyectos."
-                    : "Acceso delegado revocado. Cristian vuelve a solo lectura en tus proyectos.",
+                    ? `Acceso de editor otorgado a ${devName}.`
+                    : `Acceso delegado revocado para ${devName}.`,
                 type: "success",
             });
+            if (activate) {
+                setShowAccessModal(false);
+                setDelegationEndDate("");
+            }
         } catch (e: unknown) {
             setToast({
                 message: e instanceof Error ? e.message : "Error actualizando acceso",
@@ -209,40 +222,34 @@ export default function ProyectosPage() {
                 
                 <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                     {currentUser?.role === "admin" && (
-                        cristianDelegated ? (
-                            <button
-                                type="button"
-                                disabled={delegationBusy}
-                                onClick={() => void handleToggleDelegation(false)}
-                                className="px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 hover:bg-amber-500/25 transition-all"
-                            >
-                                {delegationBusy ? "Actualizando..." : "✈️ Vacaciones activas (Cristian Editor) • Revocar"}
-                            </button>
-                        ) : (
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                                <input
-                                    type="date"
-                                    value={delegationEndDate}
-                                    onChange={(e) => setDelegationEndDate(e.target.value)}
-                                    title="Fecha límite opcional de vacaciones"
-                                    className="px-2 py-1.5 rounded-xl text-xs bg-card border border-border text-muted-foreground outline-none"
-                                />
-                                <button
-                                    type="button"
-                                    disabled={delegationBusy}
-                                    onClick={() => void handleToggleDelegation(true)}
-                                    className="px-3 py-2 rounded-xl text-xs font-bold bg-card border border-border hover:border-mie-primary text-foreground transition-all"
-                                >
-                                    {delegationBusy ? "Activando..." : "✈️ Dar acceso editor a Cristian (Vacaciones)"}
-                                </button>
-                            </div>
-                        )
+                        <button
+                            type="button"
+                            onClick={() => {
+                                const devs = equipo.filter((u) => u.email.toLowerCase() !== currentUser.email.toLowerCase());
+                                if (!selectedDelegateEmail && devs.length > 0) {
+                                    setSelectedDelegateEmail(devs[0].email);
+                                }
+                                setShowAccessModal(true);
+                            }}
+                            className={`px-3 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition-all ${
+                                activeDelegations.length > 0
+                                    ? "bg-amber-500/15 text-amber-400 border-amber-500/30 hover:bg-amber-500/25"
+                                    : "bg-card border-border hover:border-mie-primary text-foreground"
+                            }`}
+                        >
+                            <KeyRound size={14} />
+                            {activeDelegations.length > 0
+                                ? `Dar acceso (${activeDelegations.length} activo${activeDelegations.length > 1 ? "s" : ""})`
+                                : "Dar acceso"}
+                        </button>
                     )}
-                    {currentUser && currentUser.role !== "admin" && cristianDelegated && (
-                        <span className="px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">
-                            ✈️ Daniel te delegó acceso de editor temporal (Vacaciones)
-                        </span>
-                    )}
+                    {currentUser &&
+                        currentUser.role !== "admin" &&
+                        activeDelegations.some((d) => d.delegadoEmail.toLowerCase() === currentUser.email.toLowerCase()) && (
+                            <span className="px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                                ✈️ Tienes acceso de editor delegado temporal
+                            </span>
+                        )}
                     <div className="flex bg-muted p-1 rounded-xl w-full sm:w-auto">
                     <button 
                         onClick={() => setViewContext("activos")} 
@@ -274,11 +281,11 @@ export default function ProyectosPage() {
 
             {/* Filters Row */}
             <div className="flex gap-2 mb-6 flex-wrap items-center">
-                {/* View Tabs */}
+                {/* View Tabs (Lista primordial) */}
                 <div className="flex bg-muted p-1 rounded-xl mr-2 shrink-0">
-                    <button onClick={() => setViewMode("tarjetas")} className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${viewMode === "tarjetas" ? "bg-card shadow-sm text-mie-primary" : "text-muted-foreground hover:text-foreground"}`}>Tarjetas</button>
+                    <button onClick={() => setViewMode("lista")} className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${viewMode === "lista" ? "bg-card shadow-sm text-mie-primary" : "text-muted-foreground hover:text-foreground"}`}>Lista</button>
+                    <button onClick={() => setViewMode("tarjetas")} className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${viewMode === "tarjetas" ? "bg-card shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}>Tarjetas</button>
                     <button onClick={() => setViewMode("kanban")} className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${viewMode === "kanban" ? "bg-card shadow-sm text-mie-secondary" : "text-muted-foreground hover:text-foreground"}`}>Kanban</button>
-                    <button onClick={() => setViewMode("lista")} className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${viewMode === "lista" ? "bg-card shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}>Lista</button>
                 </div>
                 
                 <Filter size={14} className="text-muted-foreground shrink-0" />
@@ -374,8 +381,14 @@ export default function ProyectosPage() {
                                 </div>
                                 
                                 <h3 className="font-bold text-lg mb-1 leading-tight line-clamp-2">{proyecto.titulo}</h3>
-                                <p className="text-sm font-medium text-muted-foreground flex items-center gap-1 mb-2">
+                                <p className="text-sm font-medium text-muted-foreground flex items-center gap-1 mb-1">
                                     <Package size={14} /> {proyecto.clienteNombre}
+                                </p>
+                                <p className="text-xs text-muted-foreground flex items-center gap-1.5 mb-3">
+                                    <User size={13} className="text-mie-primary shrink-0" />
+                                    <span className="truncate font-semibold text-foreground/90">
+                                        {proyecto.desarrolladorNombre || proyecto.desarrolladorEmail || "Sin asignar"}
+                                    </span>
                                 </p>
                                 {(proyecto.isShared || proyecto.canEdit === false || proyecto.accessMode === "delegated") && (
                                     <div className="flex flex-wrap gap-1.5 mb-3">
@@ -436,7 +449,7 @@ export default function ProyectosPage() {
                                         href={`/proyectos/${proyecto.id}`}
                                         className="w-full py-2.5 bg-muted/50 hover:bg-mie-primary/10 text-mie-primary font-semibold rounded-xl text-sm flex items-center justify-center gap-2 transition-colors"
                                     >
-                                        Monitorear Integraciones <ArrowRight size={16} />
+                                        Monitorizar Proyecto <ArrowRight size={16} />
                                     </Link>
                                 </div>
                             </div>
@@ -452,6 +465,7 @@ export default function ProyectosPage() {
                             <tr>
                                 <th className="px-4 py-3 font-bold text-muted-foreground">Proyecto</th>
                                 <th className="px-4 py-3 font-bold text-muted-foreground">Cliente</th>
+                                <th className="px-4 py-3 font-bold text-muted-foreground">Responsable</th>
                                 <th className="px-4 py-3 font-bold text-muted-foreground">Estado</th>
                                 <th className="px-4 py-3 font-bold text-muted-foreground text-center">Progreso</th>
                                 <th className="px-4 py-3 font-bold text-muted-foreground text-center">Flujos (Act/Pau/Err)</th>
@@ -474,6 +488,12 @@ export default function ProyectosPage() {
                                             </Link>
                                         </td>
                                         <td className="px-4 py-3 text-muted-foreground">{proyecto.clienteNombre}</td>
+                                        <td className="px-4 py-3">
+                                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                                                <User size={12} className="text-mie-primary shrink-0" />
+                                                {proyecto.desarrolladorNombre || proyecto.desarrolladorEmail || "Sin asignar"}
+                                            </span>
+                                        </td>
                                         <td className="px-4 py-3">
                                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase inline-flex items-center gap-1 ${estilo?.bg} ${estilo?.text}`}>
                                                 {estilo?.icon} {proyecto.estado}
@@ -502,9 +522,17 @@ export default function ProyectosPage() {
                                         <td className="px-4 py-3 text-right font-medium">${financials.ingreso.toLocaleString()}</td>
                                         <td className="px-4 py-3 text-right font-bold text-emerald-600">${financials.ganancia.toLocaleString()}</td>
                                         <td className="px-4 py-3 text-right">
-                                            <button onClick={() => setDeletingProyecto(proyecto)} className="p-1.5 text-red-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors">
-                                                <Trash2 size={14} />
-                                            </button>
+                                            <div className="inline-flex items-center gap-1.5">
+                                                <Link
+                                                    href={`/proyectos/${proyecto.id}`}
+                                                    className="px-2.5 py-1 rounded-lg bg-mie-primary/10 hover:bg-mie-primary/20 text-mie-primary text-xs font-bold inline-flex items-center gap-1 transition-colors"
+                                                >
+                                                    Monitorizar Proyecto <ArrowRight size={12} />
+                                                </Link>
+                                                <button onClick={() => setDeletingProyecto(proyecto)} className="p-1.5 text-red-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors">
+                                                    <Trash2 size={14} />
+                                                </button>
+                                            </div>
                                         </td>
                                     </tr>
                                 );
@@ -594,6 +622,85 @@ export default function ProyectosPage() {
                 onConfirm={handleDelete} 
                 onCancel={() => setDeletingProyecto(null)} 
             />
+
+            <Modal
+                isOpen={showAccessModal}
+                onClose={() => setShowAccessModal(false)}
+                title="Dar acceso de editor a desarrollador"
+            >
+                <div className="space-y-4">
+                    <p className="text-xs text-muted-foreground">
+                        Selecciona el desarrollador al que deseas darle permiso de editor en tus proyectos (ej. vacaciones o reemplazo).
+                    </p>
+                    <div>
+                        <label className="block text-xs font-bold uppercase text-muted-foreground mb-1.5">
+                            Desarrollador
+                        </label>
+                        <select
+                            value={selectedDelegateEmail}
+                            onChange={(e) => setSelectedDelegateEmail(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl bg-muted/40 border border-border text-sm outline-none focus:ring-2 focus:ring-mie-primary"
+                        >
+                            {equipo
+                                .filter((u) => !currentUser || u.email.toLowerCase() !== currentUser.email.toLowerCase())
+                                .map((u) => (
+                                    <option key={u.id} value={u.email}>
+                                        {u.nombre} ({u.email})
+                                    </option>
+                                ))}
+                        </select>
+                    </div>
+                    <div>
+                        <label className="block text-xs font-bold uppercase text-muted-foreground mb-1.5">
+                            Fecha límite (opcional)
+                        </label>
+                        <input
+                            type="date"
+                            value={delegationEndDate}
+                            onChange={(e) => setDelegationEndDate(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl bg-muted/40 border border-border text-sm outline-none focus:ring-2 focus:ring-mie-primary"
+                        />
+                    </div>
+                    <button
+                        type="button"
+                        disabled={delegationBusy || !selectedDelegateEmail}
+                        onClick={() => void handleToggleDelegation(selectedDelegateEmail, true)}
+                        className="w-full py-2.5 rounded-xl bg-mie-primary text-white text-xs font-bold hover:bg-mie-primary/90 disabled:opacity-50"
+                    >
+                        {delegationBusy ? "Otorgando acceso..." : "Dar acceso de editor"}
+                    </button>
+
+                    {activeDelegations.length > 0 && (
+                        <div className="pt-3 border-t border-border space-y-2">
+                            <p className="text-[11px] font-bold uppercase text-muted-foreground">
+                                Accesos activos
+                            </p>
+                            {activeDelegations.map((d) => {
+                                const dev = equipo.find((u) => u.email.toLowerCase() === d.delegadoEmail.toLowerCase());
+                                return (
+                                    <div key={d.id} className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-muted/30 border border-border text-xs">
+                                        <div className="min-w-0">
+                                            <p className="font-bold truncate">{dev?.nombre || d.delegadoEmail}</p>
+                                            <p className="text-[10px] text-muted-foreground">
+                                                {d.fechaFin ? `Hasta ${new Date(d.fechaFin).toLocaleDateString("es-CO")}` : "Hasta revocar manualmente"}
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            disabled={delegationBusy}
+                                            onClick={() => void handleToggleDelegation(d.delegadoEmail, false)}
+                                            className="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 text-[11px] font-bold shrink-0"
+                                        >
+                                            Revocar
+                                        </button>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+                </div>
+            </Modal>
+
             {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
         </div>
     );
