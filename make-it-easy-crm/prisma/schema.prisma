@@ -545,6 +545,9 @@ model Contrato {
   proyectoId         String?
   tipo               String    @default("CONTRATO_Y_NDA") // "CONTRATO_Y_NDA" | "CONTRATO" | "NDA"
   entidadFirmante    String    @default("VIBRAND") // "VIBRAND" | "MAKE_IT_EASY"
+  origen             String    @default("AUTOMATICO") // "AUTOMATICO" | "CARGADO" | "AJUSTADO"
+  version            Int       @default(1)
+  archivoUrl         String?
   estado             String    @default("PENDIENTE") // "PENDIENTE" | "FIRMADO"
   trmAplicada        Float     @default(1.0)
   condicionesPago    String?

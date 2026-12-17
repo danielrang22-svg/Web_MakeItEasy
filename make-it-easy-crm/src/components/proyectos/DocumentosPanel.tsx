@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Contrato } from "@/lib/types";
 import { formatCurrency } from "@/lib/constants";
 import { PROJECT_DRIVE_SUBFOLDERS } from "@/lib/drive/googleDrive";
-import { FileText, Clipboard, ExternalLink, ShieldCheck, Clock, Check, Loader2, AlertCircle, MessageCircle, FolderOpen, Plus } from "lucide-react";
+import { FileText, Clipboard, ExternalLink, ShieldCheck, Clock, Check, Loader2, AlertCircle, MessageCircle, FolderOpen, Plus, UploadCloud } from "lucide-react";
 
 interface DocumentosPanelProps {
   proyectoId: string;
@@ -23,6 +23,12 @@ export default function DocumentosPanel({
   const [driveLoading, setDriveLoading] = useState(false);
   const [driveLinkInput, setDriveLinkInput] = useState("");
   const [driveMsg, setDriveMsg] = useState<{ text: string; isError?: boolean } | null>(null);
+  const [adjustingContractId, setAdjustingContractId] = useState<string | null>(null);
+  const [adjustText, setAdjustText] = useState("");
+  const [adjustArchivoUrl, setAdjustArchivoUrl] = useState<string | null>(null);
+  const [adjustFileName, setAdjustFileName] = useState("");
+  const [isUploadingAdjust, setIsUploadingAdjust] = useState(false);
+  const [isSavingAdjust, setIsSavingAdjust] = useState(false);
 
   const fetchContratos = async () => {
     if (!cotizacionId) {
@@ -51,6 +57,67 @@ export default function DocumentosPanel({
     navigator.clipboard.writeText(text);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const openAdjustContract = (c: Contrato) => {
+    setAdjustingContractId(c.id);
+    setAdjustText(c.contenidoPlantilla || "");
+    setAdjustArchivoUrl(c.archivoUrl || null);
+    setAdjustFileName("");
+  };
+
+  const handleAdjustFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingAdjust(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/uploads/contratos", { method: "POST", body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Error al subir archivo");
+      setAdjustArchivoUrl(data.archivoUrl || null);
+      if (data.extractedText) setAdjustText(data.extractedText);
+      setAdjustFileName(data.fileName || file.name);
+    } catch (err: unknown) {
+      setDriveMsg({
+        text: err instanceof Error ? err.message : "Error al cargar archivo",
+        isError: true,
+      });
+    } finally {
+      setIsUploadingAdjust(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleSaveAdjust = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adjustingContractId) return;
+    setIsSavingAdjust(true);
+    try {
+      const res = await fetch(`/api/contratos/${adjustingContractId}/actualizar`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contenidoPlantilla: adjustText,
+          archivoUrl: adjustArchivoUrl,
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "No se pudo guardar el ajuste");
+      }
+      setAdjustingContractId(null);
+      setDriveMsg({ text: "Ajuste del contrato guardado (nueva versión lista para firma)." });
+      await fetchContratos();
+    } catch (err: unknown) {
+      setDriveMsg({
+        text: err instanceof Error ? err.message : "Error al guardar ajuste",
+        isError: true,
+      });
+    } finally {
+      setIsSavingAdjust(false);
+    }
   };
 
   const handleCreateDrive = async () => {
@@ -234,6 +301,10 @@ export default function DocumentosPanel({
                   <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-muted text-muted-foreground">
                     {c.entidadFirmante === "MAKE_IT_EASY" ? "Make It Easy · Daniel R." : "Vibrand · Aleida López"}
                   </span>
+
+                  <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-sky-500/10 text-sky-500">
+                    v{c.version || 1}{c.origen && c.origen !== "AUTOMATICO" ? ` · ${c.origen}` : ""}
+                  </span>
                   
                   <span
                     className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase flex items-center gap-1 ${
@@ -309,7 +380,62 @@ export default function DocumentosPanel({
                 >
                   <ExternalLink size={13} /> {isFirmado ? "Ver" : "Previsualizar"}
                 </a>
+                {!isFirmado && (
+                  <button
+                    type="button"
+                    onClick={() => openAdjustContract(c)}
+                    className="px-3 py-2 bg-amber-500/15 hover:bg-amber-500/25 text-amber-500 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all"
+                  >
+                    <UploadCloud size={13} /> Cargar ajuste
+                  </button>
+                )}
               </div>
+
+              {adjustingContractId === c.id && (
+                <form onSubmit={handleSaveAdjust} className="w-full mt-3 pt-3 border-t border-border space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-foreground">
+                      Cargar versión ajustada por el cliente (PDF, DOCX, TXT o editar texto)
+                    </p>
+                    <label className="px-3 py-1.5 bg-mie-primary text-white rounded-xl text-xs font-bold cursor-pointer">
+                      {isUploadingAdjust ? "Subiendo..." : "Subir archivo"}
+                      <input
+                        type="file"
+                        accept=".pdf,.docx,.txt"
+                        onChange={handleAdjustFileUpload}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                  {adjustFileName && (
+                    <p className="text-[11px] text-emerald-500 font-semibold">Archivo cargado: {adjustFileName}</p>
+                  )}
+                  {!adjustArchivoUrl && (
+                    <textarea
+                      rows={5}
+                      value={adjustText}
+                      onChange={(e) => setAdjustText(e.target.value)}
+                      className="w-full p-2.5 bg-background border border-border rounded-xl text-xs text-foreground outline-none"
+                    />
+                  )}
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setAdjustingContractId(null)}
+                      className="px-3 py-1.5 text-xs font-bold text-muted-foreground"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSavingAdjust}
+                      className="px-4 py-1.5 bg-mie-primary text-white rounded-xl text-xs font-bold disabled:opacity-60"
+                    >
+                      {isSavingAdjust ? "Guardando..." : "Guardar ajuste"}
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
           );
         })}

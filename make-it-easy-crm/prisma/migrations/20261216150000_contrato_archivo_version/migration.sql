@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "contratos" ADD COLUMN "origen" TEXT NOT NULL DEFAULT 'AUTOMATICO';
+ALTER TABLE "contratos" ADD COLUMN "version" INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE "contratos" ADD COLUMN "archivoUrl" TEXT;

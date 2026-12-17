@@ -26,6 +26,7 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/contrato/") ||
     pathname.startsWith("/api/portal/") ||
     pathname.startsWith("/api/uploads/reportes") ||
+    pathname.startsWith("/api/uploads/contratos") ||
     pathname.startsWith("/reporte/") ||
     pathname.startsWith("/login") ||
     pathname === "/favicon.ico" ||
