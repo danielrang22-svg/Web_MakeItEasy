@@ -667,11 +667,20 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                     <span className={proyecto.driveFolderUrl ? "text-emerald-400" : "text-amber-400"}>Drive</span>
                                 </span>
                             </div>
-                            {bridgeConnected === false && (
+                            {(bridgeConnected === false || !proyecto.githubRepo || !proyecto.driveFolderUrl) && (
                                 <button
                                     type="button"
-                                    onClick={() => window.dispatchEvent(new Event("mie-open-bridge-prompt"))}
-                                    className="text-[10px] font-bold text-rose-400 hover:underline shrink-0"
+                                    onClick={() => {
+                                        if (bridgeConnected === false) {
+                                            window.dispatchEvent(new Event("mie-open-bridge-prompt"));
+                                        } else if (!proyecto.githubRepo) {
+                                            setActiveTab("github");
+                                        } else if (!proyecto.driveFolderUrl) {
+                                            setActiveTab("documentos");
+                                        }
+                                    }}
+                                    title="Conectar lo que esté pendiente (PC, GitHub o Drive)"
+                                    className="text-[10px] font-bold text-amber-400 hover:underline shrink-0"
                                 >
                                     Conectar
                                 </button>
