@@ -30,7 +30,7 @@ import DocumentosPanel from "@/components/proyectos/DocumentosPanel";
 import ReportesClientePanel from "@/components/proyectos/ReportesClientePanel";
 import LinearPlanView from "@/components/proyectos/LinearPlanView";
 import { useGastosStore } from "@/lib/state/gastosStore";
-import { getLocalBridgeStatus, readLocalBlueprintViaBridge } from "@/lib/local/localBridgeClient";
+import { getLocalBridgeStatus, pickLocalFolderViaBridge, readLocalBlueprintViaBridge } from "@/lib/local/localBridgeClient";
 
 const ESTADO_PROYECTO_STYLES: Record<EstadoProyecto, { bg: string; text: string; label: string }> = {
     [EstadoProyecto.DIAGNOSTICO]: { bg: "bg-blue-100 dark:bg-blue-900/30", text: "text-blue-600 dark:text-blue-400", label: "DIAGNÓSTICO" },
@@ -73,7 +73,7 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
     const [selectedTask, setSelectedTask] = useState<Tarea | null>(null);
     const [isSyncingPlan, setIsSyncingPlan] = useState(false);
     const [lastPlanAutoSync, setLastPlanAutoSync] = useState<string | null>(null);
-    const [bridgeConnected, setBridgeConnected] = useState<boolean | null>(null);
+    const [localFolderIssue, setLocalFolderIssue] = useState<string | null>(null);
     const localPlanInputRef = useRef<HTMLInputElement | null>(null);
     const [pendingDevToggle, setPendingDevToggle] = useState<{ email: string; nombre: string; willGrant: boolean } | null>(null);
     const [showInvoiceModal, setShowInvoiceModal] = useState(false);
@@ -120,10 +120,6 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
             window.removeEventListener("focus", refreshTasks);
         };
     }, [id, loadTareas, loadMilestones]);
-
-    useEffect(() => {
-        void getLocalBridgeStatus().then((s) => setBridgeConnected(s.connected));
-    }, []);
 
     // Auto-sync periódico del _BLUEPRINT/PLAN_DE_TRABAJO.md desde carpeta local (puente) o GitHub cada 5 minutos
     useEffect(() => {
@@ -343,11 +339,19 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                     projectTitle: proyecto.titulo,
                 });
                 if (localPlan) {
+                    setLocalFolderIssue(null);
                     payload = {
                         markdown: localPlan.markdown,
                         branch: localPlan.branch,
                         localPath: localPlan.localPath,
                     };
+                } else {
+                    const status = await getLocalBridgeStatus();
+                    if (!status.connected) {
+                        setLocalFolderIssue("Este computador no está conectado al puente local. Puedes conectarlo una sola vez o seguir usando GitHub.");
+                    } else {
+                        setLocalFolderIssue("No se encontró _BLUEPRINT/PLAN_DE_TRABAJO.md en la carpeta local configurada. Puedes volver a enlazar la carpeta.");
+                    }
                 }
             }
 
@@ -862,19 +866,8 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                                 className="bg-mie-blue/10 hover:bg-mie-blue/20 text-mie-blue px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors"
                                             >
                                                 {isSyncingPlan ? <Loader2 size={14} className="animate-spin" /> : <Github size={14} />}
-                                                <span className="hidden sm:inline">{isSyncingPlan ? "Actualizando..." : "Actualizar Plan"}</span>
+                                                <span className="hidden sm:inline">{isSyncingPlan ? "Actualizando..." : "Actualizar Plan (CRM + GitHub)"}</span>
                                             </button>
-                                            {bridgeConnected === false && (
-                                                <a
-                                                    href="/api/local-bridge/installer"
-                                                    download="conectar-pc-makeiteasy.bat"
-                                                    title="Descargar instalador para conectar tu carpeta local en Windows (auto-sync cada 5m)"
-                                                    className="bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-500 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors"
-                                                >
-                                                    <FolderOpen size={14} />
-                                                    <span className="hidden sm:inline">Conectar PC local</span>
-                                                </a>
-                                            )}
                                             {proyecto.githubRepo && missingPlanInGithub && (
                                                 <button
                                                     type="button"
@@ -905,7 +898,45 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                     )}
                                 </div>
                             </div>
-                            
+                            {localFolderIssue && (
+                                <div className="mb-4 p-3 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                    <span className="text-amber-300">{localFolderIssue}</span>
+                                    <div className="flex items-center gap-2 shrink-0">
+                                        <button
+                                            type="button"
+                                            onClick={async () => {
+                                                const picked = await pickLocalFolderViaBridge(proyecto.localPath);
+                                                if (!picked) {
+                                                    window.dispatchEvent(new Event("mie-open-bridge-prompt"));
+                                                    return;
+                                                }
+                                                if (picked.cancelled || !picked.path) return;
+                                                await updateProyecto(proyecto.id, { localPath: picked.path });
+                                                setProyecto((prev) => (prev ? { ...prev, localPath: picked.path } : prev));
+                                                setLocalFolderIssue(null);
+                                                setToast({ message: `Carpeta enlazada: ${picked.path}`, type: "success" });
+                                            }}
+                                            className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-bold"
+                                        >
+                                            Volver a enlazar carpeta
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => window.dispatchEvent(new Event("mie-open-bridge-prompt"))}
+                                            className="px-2.5 py-1 rounded-lg bg-card border border-border hover:bg-muted text-foreground font-bold"
+                                        >
+                                            Conectar este PC
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setLocalFolderIssue(null)}
+                                            className="text-muted-foreground hover:text-foreground px-1"
+                                        >
+                                            Cerrar
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
                             {taskViewMode === "linear" ? (
                                 <LinearPlanView onTaskClick={(t) => setSelectedTask(t)} />
                             ) : taskViewMode === "board" ? (
