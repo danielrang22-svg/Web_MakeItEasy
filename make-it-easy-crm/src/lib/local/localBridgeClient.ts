@@ -60,8 +60,10 @@ export function extractCleanLocalPath(
   return `${projectsRoot.replace(/[\\/]+$/, "")}\\${normalizedSlashes.replace(/^\\+/, "")}`;
 }
 
-export async function checkLocalBridgeHealth(timeoutMs = 1500): Promise<boolean> {
-  if (typeof window === "undefined") return false;
+export async function getLocalBridgeStatus(
+  timeoutMs = 1500
+): Promise<{ connected: boolean; projectsRoot?: string }> {
+  if (typeof window === "undefined") return { connected: false };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -69,14 +71,22 @@ export async function checkLocalBridgeHealth(timeoutMs = 1500): Promise<boolean>
       method: "GET",
       signal: controller.signal,
     });
-    if (!res.ok) return false;
-    const data = (await res.json()) as { ok?: boolean };
-    return Boolean(data?.ok);
+    if (!res.ok) return { connected: false };
+    const data = (await res.json()) as { ok?: boolean; projectsRoot?: string };
+    return {
+      connected: Boolean(data?.ok),
+      projectsRoot: typeof data?.projectsRoot === "string" ? data.projectsRoot : undefined,
+    };
   } catch {
-    return false;
+    return { connected: false };
   } finally {
     clearTimeout(timer);
   }
+}
+
+export async function checkLocalBridgeHealth(timeoutMs = 1500): Promise<boolean> {
+  const status = await getLocalBridgeStatus(timeoutMs);
+  return status.connected;
 }
 
 export async function readLocalBlueprintViaBridge(params: {

@@ -24,6 +24,7 @@ import QuotationForm from "@/components/cotizaciones/QuotationForm";
 import { buildInitialPlanMarkdown } from "@/lib/github/planTemplate";
 import {
     extractCleanLocalPath,
+    getLocalBridgeStatus,
     initLocalProjectViaBridge,
     pickLocalFolderViaBridge,
 } from "@/lib/local/localBridgeClient";
@@ -498,6 +499,12 @@ export default function CotizacionesPage() {
         setDriveMode("create");
         setExistingDriveUrl("");
         setSelectedDevEmails([]);
+        void getLocalBridgeStatus().then((status) => {
+            if (status.connected && status.projectsRoot) {
+                const subName = buildDefaultLocalPath(cot.empresaNombre).split("\\").pop() || "proyecto";
+                setExistingLocalPath(`${status.projectsRoot.replace(/[\\/]+$/, "")}\\${subName}`);
+            }
+        });
         fetch("/api/github/repos")
             .then((r) => (r.ok ? r.json() : []))
             .then((list) => { if (Array.isArray(list)) setGithubReposList(list); })
@@ -1272,7 +1279,14 @@ export default function CotizacionesPage() {
                                 <p className="text-[11px] text-muted-foreground">
                                     {localFolderMode === "create"
                                         ? "Haz clic en Examinar carpeta... para crear la carpeta en tu equipo, o edita la ruta manualmente."
-                                        : "Selecciona o pega la ruta local donde ya tienes el proyecto."}
+                                        : "Selecciona o pega la ruta local donde ya tienes el proyecto."}{" "}
+                                    <a
+                                        href="/api/local-bridge/installer"
+                                        download="conectar-pc-makeiteasy.bat"
+                                        className="text-emerald-500 hover:underline font-semibold"
+                                    >
+                                        ¿Otro PC? Conectar PC local (1 clic)
+                                    </a>
                                 </p>
                             </div>
                         </div>
