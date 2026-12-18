@@ -74,6 +74,7 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
     const [isSyncingPlan, setIsSyncingPlan] = useState(false);
     const [lastPlanAutoSync, setLastPlanAutoSync] = useState<string | null>(null);
     const [localFolderIssue, setLocalFolderIssue] = useState<string | null>(null);
+    const [bridgeConnected, setBridgeConnected] = useState<boolean | null>(null);
     const localPlanInputRef = useRef<HTMLInputElement | null>(null);
     const [pendingDevToggle, setPendingDevToggle] = useState<{ email: string; nombre: string; willGrant: boolean } | null>(null);
     const [showInvoiceModal, setShowInvoiceModal] = useState(false);
@@ -120,6 +121,10 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
             window.removeEventListener("focus", refreshTasks);
         };
     }, [id, loadTareas, loadMilestones]);
+
+    useEffect(() => {
+        void getLocalBridgeStatus().then((s) => setBridgeConnected(s.connected));
+    }, []);
 
     // Auto-sync periódico del _BLUEPRINT/PLAN_DE_TRABAJO.md desde carpeta local (puente) o GitHub cada 5 minutos
     useEffect(() => {
@@ -610,6 +615,68 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                         <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider flex items-center gap-1">
                             <Github size={12} /> Repositorio y Carpeta
                         </p>
+                        <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-border/40">
+                            <div className="flex flex-wrap items-center gap-2.5 text-[10px] font-bold">
+                                <span
+                                    className="inline-flex items-center gap-1"
+                                    title={proyecto.githubRepo ? "GitHub conectado" : "GitHub pendiente"}
+                                >
+                                    <span className={`w-2 h-2 rounded-full ${proyecto.githubRepo ? "bg-emerald-500" : "bg-amber-500"}`} />
+                                    <span className={proyecto.githubRepo ? "text-emerald-400" : "text-amber-400"}>GitHub</span>
+                                </span>
+                                <span
+                                    className="inline-flex items-center gap-1"
+                                    title={
+                                        bridgeConnected === null
+                                            ? "Verificando puente local..."
+                                            : bridgeConnected
+                                            ? "Puente PC conectado (127.0.0.1:43115)"
+                                            : "Puente PC desconectado"
+                                    }
+                                >
+                                    <span
+                                        className={`w-2 h-2 rounded-full ${
+                                            bridgeConnected === null
+                                                ? "bg-slate-400 animate-pulse"
+                                                : bridgeConnected
+                                                ? "bg-emerald-500"
+                                                : "bg-rose-500"
+                                        }`}
+                                    />
+                                    <span
+                                        className={
+                                            bridgeConnected === null
+                                                ? "text-muted-foreground"
+                                                : bridgeConnected
+                                                ? "text-emerald-400"
+                                                : "text-rose-400"
+                                        }
+                                    >
+                                        {bridgeConnected === null
+                                            ? "PC..."
+                                            : bridgeConnected
+                                            ? "PC conectado"
+                                            : "PC desconectado"}
+                                    </span>
+                                </span>
+                                <span
+                                    className="inline-flex items-center gap-1"
+                                    title={proyecto.driveFolderUrl ? "Google Drive conectado" : "Google Drive pendiente"}
+                                >
+                                    <span className={`w-2 h-2 rounded-full ${proyecto.driveFolderUrl ? "bg-emerald-500" : "bg-amber-500"}`} />
+                                    <span className={proyecto.driveFolderUrl ? "text-emerald-400" : "text-amber-400"}>Drive</span>
+                                </span>
+                            </div>
+                            {bridgeConnected === false && (
+                                <button
+                                    type="button"
+                                    onClick={() => window.dispatchEvent(new Event("mie-open-bridge-prompt"))}
+                                    className="text-[10px] font-bold text-rose-400 hover:underline shrink-0"
+                                >
+                                    Conectar
+                                </button>
+                            )}
+                        </div>
                         {proyecto.githubRepo ? (
                             <a
                                 href={`https://github.com/${proyecto.githubRepo}`}
