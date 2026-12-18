@@ -30,7 +30,7 @@ import DocumentosPanel from "@/components/proyectos/DocumentosPanel";
 import ReportesClientePanel from "@/components/proyectos/ReportesClientePanel";
 import LinearPlanView from "@/components/proyectos/LinearPlanView";
 import { useGastosStore } from "@/lib/state/gastosStore";
-import { readLocalBlueprintViaBridge } from "@/lib/local/localBridgeClient";
+import { getLocalBridgeStatus, readLocalBlueprintViaBridge } from "@/lib/local/localBridgeClient";
 
 const ESTADO_PROYECTO_STYLES: Record<EstadoProyecto, { bg: string; text: string; label: string }> = {
     [EstadoProyecto.DIAGNOSTICO]: { bg: "bg-blue-100 dark:bg-blue-900/30", text: "text-blue-600 dark:text-blue-400", label: "DIAGNÓSTICO" },
@@ -73,6 +73,7 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
     const [selectedTask, setSelectedTask] = useState<Tarea | null>(null);
     const [isSyncingPlan, setIsSyncingPlan] = useState(false);
     const [lastPlanAutoSync, setLastPlanAutoSync] = useState<string | null>(null);
+    const [bridgeConnected, setBridgeConnected] = useState<boolean | null>(null);
     const localPlanInputRef = useRef<HTMLInputElement | null>(null);
     const [pendingDevToggle, setPendingDevToggle] = useState<{ email: string; nombre: string; willGrant: boolean } | null>(null);
     const [showInvoiceModal, setShowInvoiceModal] = useState(false);
@@ -119,6 +120,10 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
             window.removeEventListener("focus", refreshTasks);
         };
     }, [id, loadTareas, loadMilestones]);
+
+    useEffect(() => {
+        void getLocalBridgeStatus().then((s) => setBridgeConnected(s.connected));
+    }, []);
 
     // Auto-sync periódico del _BLUEPRINT/PLAN_DE_TRABAJO.md desde carpeta local (puente) o GitHub cada 5 minutos
     useEffect(() => {
@@ -859,6 +864,17 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                                 {isSyncingPlan ? <Loader2 size={14} className="animate-spin" /> : <Github size={14} />}
                                                 <span className="hidden sm:inline">{isSyncingPlan ? "Actualizando..." : "Actualizar Plan"}</span>
                                             </button>
+                                            {bridgeConnected === false && (
+                                                <a
+                                                    href="/api/local-bridge/installer"
+                                                    download="conectar-pc-makeiteasy.bat"
+                                                    title="Descargar instalador para conectar tu carpeta local en Windows (auto-sync cada 5m)"
+                                                    className="bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-500 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors"
+                                                >
+                                                    <FolderOpen size={14} />
+                                                    <span className="hidden sm:inline">Conectar PC local</span>
+                                                </a>
+                                            )}
                                             {proyecto.githubRepo && missingPlanInGithub && (
                                                 <button
                                                     type="button"
