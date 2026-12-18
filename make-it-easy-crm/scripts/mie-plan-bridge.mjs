@@ -163,16 +163,35 @@ function findPlanFileInDir(dirPath) {
 
 async function readLocalPlan({ localPath, githubRepo, initialPlanMarkdown, createIfMissing, projectTitle }) {
   const clean = extractCleanLocalPath(localPath, githubRepo);
-  const dirPath = assertConfinedProjectPath(clean);
+  let dirPath = assertConfinedProjectPath(clean);
 
   if (!fs.existsSync(dirPath)) {
     if (!createIfMissing) {
-      const err = new Error(`La carpeta local no existe todavía: ${dirPath}`);
-      err.statusCode = 404;
-      err.localPath = dirPath;
-      throw err;
+      // Fallback multi-PC: si la ruta guardada pertenece a otro usuario (ej. C:\Users\Daniel\...),
+      // buscar automáticamente en el directorio PROYECTOS del equipo actual.
+      const candidates = [];
+      const baseName = path.win32.basename(dirPath);
+      if (baseName) {
+        candidates.push(normalizeWinPath(path.win32.join(DEFAULT_PROJECTS_ROOT, baseName)));
+      }
+      if (typeof githubRepo === "string" && githubRepo.includes("/")) {
+        const repoName = githubRepo.split("/").pop()?.replace(/\.git$/i, "").trim();
+        if (repoName) {
+          candidates.push(normalizeWinPath(path.win32.join(DEFAULT_PROJECTS_ROOT, repoName)));
+        }
+      }
+      const matched = candidates.find((c) => fs.existsSync(c));
+      if (matched) {
+        dirPath = assertConfinedProjectPath(matched);
+      } else {
+        const err = new Error(`La carpeta local no existe todavía: ${dirPath}`);
+        err.statusCode = 404;
+        err.localPath = dirPath;
+        throw err;
+      }
+    } else {
+      fs.mkdirSync(dirPath, { recursive: true });
     }
-    fs.mkdirSync(dirPath, { recursive: true });
   }
 
   let planFile = findPlanFileInDir(dirPath);

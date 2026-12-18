@@ -868,6 +868,9 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                                                 {isSyncingPlan ? <Loader2 size={14} className="animate-spin" /> : <Github size={14} />}
                                                 <span className="hidden sm:inline">{isSyncingPlan ? "Actualizando..." : "Actualizar Plan (CRM + GitHub)"}</span>
                                             </button>
+                                            <span className="text-[10px] text-muted-foreground hidden sm:inline">
+                                                Auto 5m{lastPlanAutoSync ? ` · ${lastPlanAutoSync}` : ""}
+                                            </span>
                                             {proyecto.githubRepo && missingPlanInGithub && (
                                                 <button
                                                     type="button"
