@@ -4,12 +4,12 @@ import { useEffect, useRef, useState, use } from "react";
 import { useRouter } from "next/navigation";
 import { useProyectosStore } from "@/lib/state/proyectosStore";
 import { useTareasStore, Tarea } from "@/lib/state/tareasStore";
-import { EstadoProyecto, Proyecto, AutomationFlow } from "@/lib/types";
+import { EstadoProyecto, Proyecto } from "@/lib/types";
 import { formatCurrency } from "@/lib/constants";
 import { Modal, Toast, ConfirmDialog } from "@/components/ui/SharedUI";
 import {
-    ArrowLeft, Clock, CalendarDays, Eye, CheckCircle, FileText,
-    Archive, DollarSign, Ban, Activity, Cpu, Layers, Play, Pause, AlertCircle, Plus, Trash2, Edit2, Wrench,
+    ArrowLeft, Eye, FileText,
+    DollarSign, Cpu, Layers, Plus, Wrench,
     LayoutList, Github, Sparkles, BookOpen, List, Kanban, TrendingUp, Loader2, Award, ShieldCheck, ExternalLink, FolderOpen
 } from "lucide-react";
 import Link from "next/link";
@@ -54,7 +54,6 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
     const { loadTareas, loadMilestones, tareas } = useTareasStore();
 
     const [proyecto, setProyecto] = useState<Proyecto | null>(null);
-    const [flows, setFlows] = useState<AutomationFlow[]>([]);
     const [equipo, setEquipo] = useState<Array<{ id: string; nombre: string; email: string; rol: string; cargo?: string }>>([]);
     const [toast, setToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
     const [isSaving, setIsSaving] = useState(false);
@@ -82,8 +81,8 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
 
     // Flow Modals
     const [showFlowModal, setShowFlowModal] = useState(false);
-    const [isEditingFlow, setIsEditingFlow] = useState(false);
-    const [selectedFlowId, setSelectedFlowId] = useState<string | null>(null);
+    const [isEditingFlow] = useState(false);
+    const [selectedFlowId] = useState<string | null>(null);
     const [flowForm, setFlowForm] = useState({
         nombre: "",
         tipo: "WhatsApp AI Agent",
@@ -173,7 +172,6 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
             const found = proyectos.find(p => p.id === id);
             if (found) {
                 setProyecto(found);
-                setFlows(ordenes.filter(o => o.proyectoId === id));
             } else {
                 router.push("/proyectos");
             }
@@ -202,19 +200,10 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
         try {
             await updateProyecto(proyecto.id, { estado: newStatus });
             setToast({ message: `Estado actualizado a ${newStatus}`, type: "success" });
-        } catch (e) {
+        } catch {
             setToast({ message: "Error al actualizar estado", type: "error" });
         } finally {
             setIsSaving(false);
-        }
-    };
-
-    const handleGithubChange = async (repo: string) => {
-        try {
-            await updateProyecto(proyecto.id, { githubRepo: repo || null });
-            setToast({ message: "Repositorio GitHub actualizado", type: "success" });
-        } catch (e) {
-            setToast({ message: "Error al guardar repositorio", type: "error" });
         }
     };
 
@@ -222,7 +211,7 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
         try {
             await updateProyecto(proyecto.id, { herramientasUsadas: tools });
             setToast({ message: "Herramientas actualizadas", type: "success" });
-        } catch (e) {
+        } catch {
             setToast({ message: "Error al guardar herramientas", type: "error" });
         }
     };
@@ -256,37 +245,6 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
         }
     };
 
-    const openCreateFlow = () => {
-        setIsEditingFlow(false);
-        setSelectedFlowId(null);
-        setFlowForm({ nombre: "", tipo: "WhatsApp AI Agent", estado: "PAUSADO", ejecuciones24h: 0, tasaExito: 100.0, tiempoPromedio: 0.0, notas: "" });
-        setShowFlowModal(true);
-    };
-
-    const openEditFlow = (flow: AutomationFlow) => {
-        setIsEditingFlow(true);
-        setSelectedFlowId(flow.id);
-        setFlowForm({ nombre: flow.nombre, tipo: flow.tipo, estado: flow.estado, ejecuciones24h: flow.ejecuciones24h, tasaExito: flow.tasaExito, tiempoPromedio: flow.tiempoPromedio, notas: flow.notas });
-        setShowFlowModal(true);
-    };
-
-    const toggleFlowStatus = async (flow: AutomationFlow) => {
-        const nextEstado = flow.estado === "ACTIVO" ? "PAUSADO" : "ACTIVO";
-        try {
-            const res = await fetch(`/api/flows/${flow.id}`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ estado: nextEstado })
-            });
-            if (res.ok) {
-                setToast({ message: `Flujo ${flow.nombre} ${nextEstado === "ACTIVO" ? "Activado ⚡" : "Pausado ⏸️"}`, type: "success" });
-                loadOrdenes();
-            }
-        } catch {
-            setToast({ message: "Error de conexión", type: "error" });
-        }
-    };
-
     const handleFlowSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         try {
@@ -312,19 +270,6 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
                     setShowFlowModal(false);
                     loadOrdenes();
                 }
-            }
-        } catch {
-            setToast({ message: "Error de red", type: "error" });
-        }
-    };
-
-    const handleDeleteFlow = async (flowId: string) => {
-        if (!confirm("¿Estás seguro de eliminar este flujo?")) return;
-        try {
-            const res = await fetch(`/api/flows/${flowId}`, { method: "DELETE" });
-            if (res.ok) {
-                setToast({ message: "Flujo eliminado", type: "info" });
-                loadOrdenes();
             }
         } catch {
             setToast({ message: "Error de red", type: "error" });
@@ -389,35 +334,6 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
             }
         } catch (e: unknown) {
             setToast({ message: e instanceof Error ? e.message : "Error al sincronizar plan", type: "error" });
-        } finally {
-            setIsSyncingPlan(false);
-        }
-    };
-
-    const handleUpdatePlan = async () => {
-        if (!proyecto?.githubRepo) {
-            setToast({ message: "Conecta un repositorio de GitHub para actualizar _BLUEPRINT/PLAN_DE_TRABAJO.md", type: "info" });
-            return;
-        }
-        setIsSyncingPlan(true);
-        try {
-            const res = await fetch(`/api/proyectos/${proyecto.id}/sync-plan`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ mode: "push" }),
-            });
-            const data = await res.json();
-            if (!res.ok || !data.success) {
-                throw new Error(data.error || "Error al actualizar _BLUEPRINT/PLAN_DE_TRABAJO.md");
-            }
-            setToast({
-                message: data.updated
-                    ? "_BLUEPRINT/PLAN_DE_TRABAJO.md actualizado en GitHub"
-                    : data.reason || "El plan en GitHub ya está al día",
-                type: data.updated ? "success" : "info",
-            });
-        } catch (e: unknown) {
-            setToast({ message: e instanceof Error ? e.message : "Error al actualizar plan", type: "error" });
         } finally {
             setIsSyncingPlan(false);
         }
