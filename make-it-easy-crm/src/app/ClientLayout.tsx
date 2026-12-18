@@ -6,6 +6,7 @@ import BottomNav from "@/components/ui/BottomNav";
 import Sidebar from "@/components/layout/Sidebar";
 import LeadForm from "@/components/leads/LeadForm";
 import { Modal, Toast } from "@/components/ui/SharedUI";
+import LocalBridgePrompt from "@/components/local/LocalBridgePrompt";
 import { useLeadsStore } from "@/lib/state/leadsStore";
 import { useEmpresasStore } from "@/lib/state/empresasStore";
 import { useContactosStore } from "@/lib/state/contactosStore";
@@ -118,6 +119,9 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
             {toast && (
                 <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />
             )}
+
+            {/* Detección automática única por computador para el puente de carpetas locales */}
+            <LocalBridgePrompt />
         </div>
     );
 }
