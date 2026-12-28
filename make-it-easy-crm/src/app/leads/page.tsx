@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useLeadsStore, getFilteredLeads, getTotalPipelineValue } from "@/lib/state/leadsStore";
-import { Lead, LeadCreateData, Etapa } from "@/lib/types";
+import { useCotizacionesStore } from "@/lib/state/cotizacionesStore";
+import { Lead, LeadCreateData, Etapa, CotizacionCreateData, CotizacionUpdateData } from "@/lib/types";
 import { formatCurrency, PIPELINE_STAGES } from "@/lib/constants";
 import LeadCard from "@/components/leads/LeadCard";
 import LeadTable from "@/components/leads/LeadTable";
@@ -44,25 +45,33 @@ export default function LeadsPage() {
     l.etapa === Etapa.GANADO || l.etapa === Etapa.PROPUESTA || l.etapa === Etapa.ACEPTADO
   ).length;
 
-  function handleCreate(data: LeadCreateData) {
+  const { createCotizacion, updateCotizacion } = useCotizacionesStore();
+
+  async function handleCreate(data: LeadCreateData, pendingCotizacion?: CotizacionCreateData | CotizacionUpdateData) {
     setIsSubmitting(true);
-    setTimeout(() => {
-      createLead(data);
-      setIsSubmitting(false);
-      setShowCreateModal(false);
-      setToast({ message: "Lead creado exitosamente", type: "success" });
-    }, 400);
+    const newLead = await createLead(data);
+    if (pendingCotizacion && newLead) {
+      await createCotizacion({ ...(pendingCotizacion as CotizacionCreateData), leadId: newLead.id });
+    }
+    setIsSubmitting(false);
+    setShowCreateModal(false);
+    setToast({ message: "Lead creado exitosamente", type: "success" });
   }
 
-  function handleUpdate(data: LeadCreateData) {
+  async function handleUpdate(data: LeadCreateData, pendingCotizacion?: CotizacionCreateData | CotizacionUpdateData, existingCotId?: string) {
     if (!editingLead) return;
     setIsSubmitting(true);
-    setTimeout(() => {
-      updateLead(editingLead.id, data);
-      setIsSubmitting(false);
-      setEditingLead(null);
-      setToast({ message: "Lead actualizado exitosamente", type: "success" });
-    }, 400);
+    await updateLead(editingLead.id, data);
+    if (pendingCotizacion) {
+      if (existingCotId) {
+        await updateCotizacion(existingCotId, pendingCotizacion as CotizacionUpdateData);
+      } else {
+        await createCotizacion({ ...(pendingCotizacion as CotizacionCreateData), leadId: editingLead.id });
+      }
+    }
+    setIsSubmitting(false);
+    setEditingLead(null);
+    setToast({ message: "Lead actualizado exitosamente", type: "success" });
   }
 
   function handleDelete() {

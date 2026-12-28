@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Etapa, Lead, LeadCreateData, CotizacionCreateData, CotizacionUpdateData } from "@/lib/types";
+import { Etapa, Lead, LeadCreateData, Cotizacion, CotizacionCreateData, CotizacionUpdateData } from "@/lib/types";
 import { PIPELINE_STAGES, LEAD_ORIGINS, formatCurrency } from "@/lib/constants";
 import { useContactosStore } from "@/lib/state/contactosStore";
 import { useEmpresasStore } from "@/lib/state/empresasStore";
@@ -15,22 +15,18 @@ import {
     FileText,
     Globe,
     ChevronDown,
-    Plus,
+    Pencil,
     Activity,
     Layers,
     ListTodo,
-    UploadCloud,
     Sparkles
 } from "lucide-react";
-import QuotationForm from "../cotizaciones/QuotationForm";
-import AIBriefInput, { AiProposal } from "../cotizaciones/AIBriefInput";
-import ImportQuoteModal from "../cotizaciones/ImportQuoteModal";
-import { Modal } from "../ui/SharedUI";
+import CotizacionLauncherModal from "../cotizaciones/CotizacionLauncherModal";
 import { SearchableSelect } from "../ui/SearchableSelect";
 
 interface LeadFormProps {
     initialData?: Lead;
-    onSubmit: (data: LeadCreateData, pendingCotizacion?: CotizacionCreateData | CotizacionUpdateData) => void;
+    onSubmit: (data: LeadCreateData, pendingCotizacion?: CotizacionCreateData | CotizacionUpdateData, existingCotId?: string) => void;
     onCancel: () => void;
     isSubmitting?: boolean;
 }
@@ -69,11 +65,24 @@ export default function LeadForm({
         planInteres: initialData?.planInteres ?? "",
     });
     const [errors, setErrors] = useState<Record<string, string>>({});
-    const [showCotModal, setShowCotModal] = useState(false);
-    const [showAiBrief, setShowAiBrief] = useState(false);
-    const [showImportQuote, setShowImportQuote] = useState(false);
-    const [aiPrefilledData, setAiPrefilledData] = useState<AiProposal | null>(null);
+    const [showCotLauncher, setShowCotLauncher] = useState(false);
     const [pendingCot, setPendingCot] = useState<CotizacionCreateData | CotizacionUpdateData | null>(null);
+
+    const existingCot = initialData?.id
+        ? cotizaciones.find((c) => c.leadId === initialData.id) ?? null
+        : null;
+    const hasCotizacion = Boolean(pendingCot || existingCot);
+    const editingCotForLauncher: Cotizacion | null = pendingCot
+        ? ({
+              ...(existingCot || {}),
+              ...(pendingCot as any),
+              id: existingCot?.id || "temp",
+              version: existingCot?.version || 1,
+              fecha: (pendingCot as any).fecha || existingCot?.fecha || new Date().toISOString(),
+              fechaCreacion: existingCot?.fechaCreacion || "",
+              fechaActualizacion: existingCot?.fechaActualizacion || "",
+          } as Cotizacion)
+        : existingCot;
 
     // Build contact items for dropdown
     const contactItems = contactos.map((c) => ({
@@ -121,7 +130,7 @@ export default function LeadForm({
             await handleCreateEmpresa(form.empresa.trim());
         }
 
-        onSubmit(form as unknown as LeadCreateData, pendingCot || undefined);
+        onSubmit(form as unknown as LeadCreateData, pendingCot || undefined, existingCot?.id);
     }
 
     function handleChange(field: string, value: string | number) {
@@ -180,29 +189,14 @@ export default function LeadForm({
     const inputClass = (field: string) =>
         `w-full pl-12 pr-4 py-4 bg-card border rounded-2xl focus:ring-2 focus:ring-mie-secondary transition-all outline-none text-foreground ${errors[field] ? "border-red-500 ring-1 ring-red-500" : "border-border"}`;
 
-    const handleOpenCotDialog = () => {
-        if (pendingCot) {
-            // Already has a cotizacion drafted, open directly to edit
-            setShowCotModal(true);
-        } else {
-            // New cotizacion, open AI Brief first
-            setAiPrefilledData(null);
-            setShowAiBrief(true);
-        }
-    };
-
-    const handleAiProposalGenerated = (proposal: AiProposal) => {
-        setAiPrefilledData(proposal);
-        setShowAiBrief(false);
-        setShowCotModal(true);
-    };
-
     const handleCotSubmit = (cotData: CotizacionCreateData | CotizacionUpdateData) => {
         setPendingCot(cotData);
         // Set the estimated value of the lead to the total core project implementation cost
         handleChange("valorEstimado", cotData.totalProyectoCore || 0);
-        setShowCotModal(false);
-        setAiPrefilledData(null);
+        if (!form.titulo && cotData.tituloPropuesta) {
+            handleChange("titulo", cotData.tituloPropuesta);
+        }
+        setShowCotLauncher(false);
     };
 
     return (
@@ -265,26 +259,24 @@ export default function LeadForm({
                                 value={form.valorEstimado ? formatCurrency(form.valorEstimado, pendingCot?.moneda || "COP") : ""}
                             />
                         </div>
-                        <div className="grid grid-cols-2 gap-2">
-                            <button
-                                type="button"
-                                onClick={handleOpenCotDialog}
-                                className="bg-mie-primary/10 text-mie-primary px-3 py-2.5 rounded-xl border border-mie-primary/20 hover:bg-mie-primary/20 transition-all flex items-center justify-center gap-1.5 text-xs font-bold"
-                                title={form.valorEstimado ? "Editar Propuesta / Brief" : "Crear con Brief / IA"}
-                            >
-                                {pendingCot ? <Plus size={14} /> : <Sparkles size={14} />}
-                                {pendingCot ? "Editar Cotiz." : "Brief / IA"}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setShowImportQuote(true)}
-                                className="bg-mie-secondary/10 text-mie-secondary px-3 py-2.5 rounded-xl border border-mie-secondary/20 hover:bg-mie-secondary/20 transition-all flex items-center justify-center gap-1.5 text-xs font-bold"
-                                title="Cargar cotización existente (PDF, Word o TXT)"
-                            >
-                                <UploadCloud size={14} />
-                                Cargar Cotiz.
-                            </button>
-                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setShowCotLauncher(true)}
+                            className={`w-full px-4 py-2.5 rounded-xl border transition-all flex items-center justify-center gap-2 text-xs font-bold ${
+                                hasCotizacion
+                                    ? "bg-mie-secondary/10 text-mie-secondary border-mie-secondary/25 hover:bg-mie-secondary/20"
+                                    : "mie-gradient text-white border-transparent shadow-sm hover:shadow-md"
+                            }`}
+                            title={hasCotizacion ? "Editar o reemplazar cotización" : "Crear cotización con IA o cargar archivo"}
+                        >
+                            {hasCotizacion ? <Pencil size={14} /> : <Sparkles size={14} />}
+                            {hasCotizacion ? "Editar Cotización" : "Crear Cotización"}
+                            {existingCot?.codigo && (
+                                <span className="ml-1 px-1.5 py-0.5 rounded-md bg-black/10 dark:bg-white/10 text-[10px]">
+                                    {existingCot.codigo}
+                                </span>
+                            )}
+                        </button>
                     </div>
                 </div>
                 <div className="col-span-1">
@@ -479,52 +471,24 @@ export default function LeadForm({
                 </button>
             </div>
 
-            <Modal isOpen={showAiBrief} onClose={() => setShowAiBrief(false)} title="✨ Generar Propuesta Comercial con IA" zIndex={60}>
-                <div className="p-1 max-h-[85vh] overflow-y-auto custom-scrollbar">
-                    <AIBriefInput
-                        leadData={{
-                            empresa: form.empresa || undefined,
-                            sector: form.sector || undefined,
-                            numEmpleados: form.numEmpleados || undefined,
-                            procesoAAutomatizar: form.procesoAAutomatizar || undefined,
-                            planInteres: form.planInteres || undefined,
-                        }}
-                        onProposalGenerated={handleAiProposalGenerated}
-                        onSkip={() => { setShowAiBrief(false); setShowCotModal(true); }}
-                    />
-                </div>
-            </Modal>
-
-            <Modal isOpen={showCotModal} onClose={() => setShowCotModal(false)} title="Generar Propuesta Comercial para el Lead" zIndex={60}>
-                <div className="p-1 max-h-[85vh] overflow-y-auto custom-scrollbar">
-                    <QuotationForm
-                        initial={pendingCot ? { ...pendingCot, id: "temp", version: 1, fechaCreacion: "", fechaActualizacion: "" } as any : null}
-                        aiPrefilled={aiPrefilledData}
-                        allCotizaciones={cotizaciones}
-                        empresas={empresas.map(e => e.nombre)}
-                        contactos={contactos.map(c => ({ nombre: c.nombre, empresa: c.empresaNombre || "" }))}
-                        onSubmit={handleCotSubmit}
-                        onCancel={() => setShowCotModal(false)}
-                        isInsideLeadForm={true}
-                    />
-                </div>
-            </Modal>
-            <ImportQuoteModal
-                isOpen={showImportQuote}
-                onClose={() => setShowImportQuote(false)}
-                empresas={empresas.map(e => e.nombre)}
-                contactos={contactos.map(c => ({ nombre: c.nombre, empresa: c.empresaNombre || "" }))}
-                defaultEmpresa={form.empresa}
-                defaultContacto={form.nombreContacto}
-                onImportSuccess={(data) => {
-                    setShowImportQuote(false);
-                    setAiPrefilledData({
-                        ...data,
-                        empresaNombre: data.empresaNombre || form.empresa,
-                        contactoNombre: data.contactoNombre || form.nombreContacto,
-                    });
-                    setShowCotModal(true);
+            <CotizacionLauncherModal
+                isOpen={showCotLauncher}
+                onClose={() => setShowCotLauncher(false)}
+                zIndex={60}
+                editingCot={editingCotForLauncher}
+                empresas={empresas.map((e) => e.nombre)}
+                contactos={contactos.map((c) => ({ nombre: c.nombre, empresa: c.empresaNombre || "" }))}
+                allCotizaciones={cotizaciones}
+                leadData={{
+                    empresa: form.empresa || undefined,
+                    sector: form.sector || undefined,
+                    numEmpleados: form.numEmpleados || undefined,
+                    procesoAAutomatizar: form.procesoAAutomatizar || undefined,
+                    planInteres: form.planInteres || undefined,
+                    contactoNombre: form.nombreContacto || undefined,
                 }}
+                onSubmit={handleCotSubmit}
+                isInsideLeadForm={true}
             />
         </form>
     );

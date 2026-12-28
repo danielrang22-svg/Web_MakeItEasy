@@ -11,16 +11,14 @@ import { formatCurrency } from "@/lib/constants";
 import { Modal, Toast, ConfirmDialog } from "@/components/ui/SharedUI";
 import { useRouter } from "next/navigation";
 import { useProyectosStore } from "@/lib/state/proyectosStore";
-import ImportQuoteModal from "@/components/cotizaciones/ImportQuoteModal";
+import CotizacionLauncherModal from "@/components/cotizaciones/CotizacionLauncherModal";
 import {
     Search, FileText, Plus, Pencil, Trash2, Eye, Download,
     Building2, User, DollarSign, Cpu, CheckCircle, Clock, Filter, X, ArrowRight, Archive, Sparkles,
-    ChevronDown, Send, Users, Link2, UploadCloud, Github, MessageCircle
+    ChevronDown, Send, Users, Github, MessageCircle
 } from "lucide-react";
 import { TipoDocumentoLegal, EntidadFirmante, ENTIDADES_LEGALES } from "@/lib/utils/contratoTemplate";
 import { CotizacionView } from "@/components/cotizaciones/CotizacionView";
-import AIBriefInput, { AiProposal } from "@/components/cotizaciones/AIBriefInput";
-import QuotationForm from "@/components/cotizaciones/QuotationForm";
 import { buildInitialPlanMarkdown } from "@/lib/github/planTemplate";
 import {
     extractCleanLocalPath,
@@ -70,10 +68,7 @@ export default function CotizacionesPage() {
     const { contactos, loadContactos } = useContactosStore();
     const { generarDesdeCotizacion, loadProyectos, loadOrdenes, proyectos } = useProyectosStore();
 
-    const [showForm, setShowForm] = useState(false);
-    const [showAiBrief, setShowAiBrief] = useState(false);
-    const [showImport, setShowImport] = useState(false);
-    const [aiPrefilledData, setAiPrefilledData] = useState<AiProposal | null>(null);
+    const [showLauncher, setShowLauncher] = useState(false);
     const [linkedLeadId, setLinkedLeadId] = useState<string | null>(null);
     const [editingCot, setEditingCot] = useState<Cotizacion | null>(null);
     const [viewingCot, setViewingCot] = useState<Cotizacion | null>(null);
@@ -317,21 +312,14 @@ export default function CotizacionesPage() {
 
     function openCreate() {
         setEditingCot(null);
-        setAiPrefilledData(null);
         setLinkedLeadId(null);
-        setShowAiBrief(true);
+        setShowLauncher(true);
     }
 
     function openEdit(cot: Cotizacion) {
         setEditingCot(cot);
-        setAiPrefilledData(null);
-        setShowForm(true);
-    }
-
-    function handleAiProposalGenerated(proposal: AiProposal) {
-        setAiPrefilledData(proposal);
-        setShowAiBrief(false);
-        setShowForm(true);
+        setLinkedLeadId(cot.leadId || null);
+        setShowLauncher(true);
     }
 
     async function handleQuickStateChange(cot: Cotizacion, newEstado: EstadoCotizacion) {
@@ -710,11 +698,8 @@ export default function CotizacionesPage() {
                     <p className="text-muted-foreground text-sm mt-1">{filtered.length} propuestas registradas</p>
                 </div>
                 <div className="flex gap-2">
-                    <button onClick={() => setShowImport(true)} className="bg-card text-foreground px-4 py-2 rounded-xl font-bold text-sm flex items-center gap-2 shadow-sm ring-1 ring-border hover:bg-surface-bright transition-all">
-                        <UploadCloud size={16} /> Importar Cotización
-                    </button>
                     <button onClick={openCreate} className="mie-gradient text-white px-4 py-2 rounded-xl font-bold text-sm flex items-center gap-2 shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all">
-                        <Sparkles size={16} /> Nueva con IA
+                        <Plus size={16} /> Crear Cotización
                     </button>
                 </div>
             </div>
@@ -975,97 +960,35 @@ export default function CotizacionesPage() {
                 )}
             </div>
 
-            {/* AI BRIEF MODAL — with lead selector */}
-            <Modal isOpen={showAiBrief} onClose={() => setShowAiBrief(false)} title="✨ Nueva Propuesta con Agente IA">
-                <div className="p-1 max-h-[85vh] overflow-y-auto custom-scrollbar space-y-3">
-                    {/* Lead selector */}
-                    <div className="p-3 bg-muted/40 rounded-xl border border-border">
-                        <label className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-1.5 mb-2">
-                            <Link2 size={11} /> Vincular a Lead (opcional)
-                        </label>
-                        <select
-                            value={linkedLeadId || ""}
-                            onChange={e => setLinkedLeadId(e.target.value || null)}
-                            className="w-full px-3 py-2 bg-card rounded-xl ring-1 ring-border text-xs outline-none focus:ring-mie-primary"
-                        >
-                            <option value="">— Sin vincular a lead —</option>
-                            {leads.map(l => (
-                                <option key={l.id} value={l.id}>
-                                    {l.empresa} — {l.nombreContacto} {l.planInteres ? `(${l.planInteres})` : ""}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-                    <AIBriefInput
-                        leadData={linkedLeadId ? (() => {
-                            const lead = leads.find(l => l.id === linkedLeadId);
-                            return lead ? {
-                                empresa: lead.empresa,
-                                sector: lead.sector || undefined,
-                                numEmpleados: lead.numEmpleados || undefined,
-                                procesoAAutomatizar: lead.procesoAAutomatizar || undefined,
-                                planInteres: lead.planInteres || undefined,
-                                valorEstimado: lead.valorEstimado,
-                            } : null;
-                        })() : null}
-                        onProposalGenerated={handleAiProposalGenerated}
-                        onSkip={() => { setShowAiBrief(false); setShowForm(true); }}
-                    />
-                </div>
-            </Modal>
-
-            {/* IMPORT MODAL */}
-            <ImportQuoteModal
-                isOpen={showImport}
-                onClose={() => setShowImport(false)}
-                empresas={empresas.map(e => e.nombre)}
-                contactos={contactos.map(c => ({ nombre: c.nombre, empresa: c.empresaNombre || "" }))}
-                onImportSuccess={(data) => {
-                    setShowImport(false);
-                    setAiPrefilledData(data);
-                    
-                    if (data.empresaNombre) {
-                        const matchedLead = leads.find(l => l.empresa.toLowerCase() === data.empresaNombre.toLowerCase());
-                        if (matchedLead) {
-                            setLinkedLeadId(matchedLead.id);
-                        } else {
-                            setLinkedLeadId(null);
-                        }
-                    } else {
-                        setLinkedLeadId(null);
-                    }
-                    
+            {/* UNIFIED CREATE / EDIT COTIZACION LAUNCHER MODAL */}
+            <CotizacionLauncherModal
+                isOpen={showLauncher}
+                onClose={() => {
+                    setShowLauncher(false);
                     setEditingCot(null);
-                    setShowForm(true);
+                    setLinkedLeadId(null);
+                }}
+                editingCot={editingCot}
+                empresas={empresas.map((e) => e.nombre)}
+                contactos={contactos.map((c) => ({ nombre: c.nombre, empresa: c.empresaNombre || "" }))}
+                allCotizaciones={cotizaciones}
+                leads={leads}
+                linkedLeadId={linkedLeadId}
+                onLinkedLeadChange={setLinkedLeadId}
+                onSubmit={async (data) => {
+                    const dataWithLead = { ...data, leadId: linkedLeadId || data.leadId || "" };
+                    if (editingCot) {
+                        await updateCotizacion(editingCot.id, dataWithLead as CotizacionUpdateData);
+                        setToast({ message: "Propuesta actualizada", type: "success" });
+                    } else {
+                        await createCotizacion(dataWithLead as CotizacionCreateData);
+                        setToast({ message: "Propuesta creada", type: "success" });
+                    }
+                    setShowLauncher(false);
+                    setEditingCot(null);
+                    setLinkedLeadId(null);
                 }}
             />
-
-            {/* CREATE / EDIT FORM MODAL */}
-            <Modal isOpen={showForm} onClose={() => setShowForm(false)} title={editingCot ? `Editar Propuesta ${editingCot.codigo} V${editingCot.version}` : "Crear Propuesta Comercial"}>
-                <div className="p-1 max-h-[85vh] overflow-y-auto custom-scrollbar">
-                    <QuotationForm
-                        initial={editingCot}
-                        aiPrefilled={aiPrefilledData}
-                        allCotizaciones={cotizaciones}
-                        empresas={empresas.map((e) => e.nombre)}
-                        contactos={contactos.map((c) => ({ nombre: c.nombre, empresa: c.empresaNombre || "" }))}
-                        onSubmit={async (data) => {
-                            const dataWithLead = { ...data, leadId: linkedLeadId || data.leadId || "" };
-                            if (editingCot) {
-                                await updateCotizacion(editingCot.id, dataWithLead as CotizacionUpdateData);
-                                setToast({ message: "Propuesta actualizada", type: "success" });
-                            } else {
-                                await createCotizacion(dataWithLead as CotizacionCreateData);
-                                setToast({ message: "Propuesta creada", type: "success" });
-                            }
-                            setShowForm(false);
-                            setAiPrefilledData(null);
-                            setLinkedLeadId(null);
-                        }}
-                        onCancel={() => { setShowForm(false); setAiPrefilledData(null); setLinkedLeadId(null); }}
-                    />
-                </div>
-            </Modal>
 
             {/* VIEW MODAL */}
             <Modal wide isOpen={!!viewingCot} onClose={() => setViewingCot(null)} title={viewingCot ? `${viewingCot.codigo} ${viewingCot.version > 1 ? `V${viewingCot.version}` : ""} — ${clientView ? "Vista Cliente" : "Vista Interna"}` : ""}>

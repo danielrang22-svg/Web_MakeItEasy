@@ -32,13 +32,17 @@ export default function KanbanPage() {
         setEditingLead(lead);
     }
 
-    const { createCotizacion } = useCotizacionesStore();
+    const { createCotizacion, updateCotizacion } = useCotizacionesStore();
 
-    async function handleUpdate(data: LeadCreateData, pendingCotizacion?: CotizacionCreateData | CotizacionUpdateData) {
+    async function handleUpdate(data: LeadCreateData, pendingCotizacion?: CotizacionCreateData | CotizacionUpdateData, existingCotId?: string) {
         if (!editingLead) return;
         await updateLead(editingLead.id, data);
         if (pendingCotizacion) {
-            createCotizacion({ ...(pendingCotizacion as CotizacionCreateData), leadId: editingLead.id });
+            if (existingCotId) {
+                await updateCotizacion(existingCotId, pendingCotizacion as CotizacionUpdateData);
+            } else {
+                await createCotizacion({ ...(pendingCotizacion as CotizacionCreateData), leadId: editingLead.id });
+            }
         }
         setEditingLead(null);
         setToast({ message: "Lead actualizado", type: "success" });
@@ -133,7 +137,7 @@ export default function KanbanPage() {
                 {editingLead && (
                     <LeadForm
                         initialData={editingLead}
-                        onSubmit={(data, pendingCot) => handleUpdate(data, pendingCot)}
+                        onSubmit={handleUpdate}
                         onCancel={() => setEditingLead(null)}
                     />
                 )}

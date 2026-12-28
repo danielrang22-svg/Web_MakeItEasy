@@ -57,14 +57,19 @@ export default function LeadDetailPage() {
 
     const stage = getStageConfig(lead.etapa);
 
-    async function handleUpdate(data: LeadUpdateData, pendingCot?: CotizacionCreateData | CotizacionUpdateData) {
+    async function handleUpdate(data: LeadUpdateData, pendingCot?: CotizacionCreateData | CotizacionUpdateData, existingCotId?: string) {
         setIsSubmitting(true);
         await updateLead(lead!.id, data);
         if (pendingCot) {
-            await useCotizacionesStore.getState().createCotizacion({
-                ...(pendingCot as CotizacionCreateData),
-                leadId: lead!.id
-            });
+            const cotStore = useCotizacionesStore.getState();
+            if (existingCotId) {
+                await cotStore.updateCotizacion(existingCotId, pendingCot as CotizacionUpdateData);
+            } else {
+                await cotStore.createCotizacion({
+                    ...(pendingCot as CotizacionCreateData),
+                    leadId: lead!.id
+                });
+            }
         }
         setIsSubmitting(false);
         setIsEditing(false);
