@@ -5,6 +5,7 @@ import { UploadCloud, File, X, Loader2 } from "lucide-react";
 interface ImportQuoteModalProps {
     isOpen: boolean;
     onClose: () => void;
+    zIndex?: number;
     empresas: string[];
     contactos: { nombre: string; empresa: string }[];
     defaultEmpresa?: string;
@@ -12,7 +13,7 @@ interface ImportQuoteModalProps {
     onImportSuccess: (data: any) => void;
 }
 
-export default function ImportQuoteModal({ isOpen, onClose, empresas, contactos, defaultEmpresa = "", defaultContacto = "", onImportSuccess }: ImportQuoteModalProps) {
+export default function ImportQuoteModal({ isOpen, onClose, zIndex, empresas, contactos, defaultEmpresa = "", defaultContacto = "", onImportSuccess }: ImportQuoteModalProps) {
     const [empresa, setEmpresa] = useState(defaultEmpresa);
     const [contacto, setContacto] = useState(defaultContacto);
     const [estado, setEstado] = useState("BORRADOR");
@@ -98,7 +99,7 @@ export default function ImportQuoteModal({ isOpen, onClose, empresas, contactos,
     };
 
     return (
-        <Modal isOpen={isOpen} onClose={onClose} title="Importar Cotización (PDF/Word)">
+        <Modal isOpen={isOpen} onClose={onClose} title="Importar Cotización (PDF/Word)" zIndex={zIndex}>
             <div className="p-4 space-y-6">
                 
                 {/* File Uploader */}

@@ -4,6 +4,7 @@
 
 | Fecha | Archivo | Tema | Resultado |
 |---|---|---|---|
+| 2026-12-28 07:42 | 2026-12-28_0742_unificar-boton-cotizacion.md | Botón unificado Crear/Editar Cotización en Pipeline y Cotizaciones + E2E Playwright | Build OK, 103/103 unit, 3/3 E2E |
 | 2026-12-17 15:00 | 2026-12-17_1500_fix-502-y-plan-ramas.md | Fix 502 VPS (deploy desacoplado) y sync automático de rama activa de PLAN_DE_TRABAJO (Carnes MG 56%) | Desplegado y verificado en navegador |
 | 2026-12-17 13:52 | 2026-12-17_1352_finanzas-unificadas-y-proyectos.md | Finanzas unificadas con categorías, limpieza Flujos/n8n y botones Otrosí | Desplegado en producción |
 | 2026-12-17 13:41 | 2026-12-17_1341_otrosi-y-export-pdf.md | Otrosí dentro de Actualizar Contrato y selector Cotización/Contrato en Exportar PDF | Desplegado en producción |

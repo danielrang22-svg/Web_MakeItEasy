@@ -1,5 +1,5 @@
 # Plan de Trabajo: Web_MakeItEasy
-Actualizado: 2026-12-18 12:04 | Sesión: plan-trabajo-github-v1-27-28
+Actualizado: 2026-12-28 07:42 | Sesión: 2026-12-28_0742_unificar-boton-cotizacion.md
 **Generado:** 2026-12-17 | **Inicio estimado:** según estado actual
 **Velocidad asumida:** [N] puntos / semana (ajustable según el equipo)
 
@@ -126,3 +126,4 @@ Sitio público de Make It Easy y CRM interno (leads, cotizaciones, proyectos y R
 | 2026-12-17 13:52 | 2026-12-17_1352_finanzas-unificadas-y-proyectos.md | Finanzas unificadas (Compras + Ingresos + categorías), quitar Flujos/n8n y 3 botones Otrosí | — |
 | 2026-12-17 15:00 | 2026-12-17_1500_fix-502-y-plan-ramas.md | Fix 502 Bad Gateway (deploy desacoplado + gate HTTP 200) y sync 1-clic de rama más reciente de PLAN_DE_TRABAJO (Carnes MG 56%) | — |
 | 2026-12-18 12:04 | plan-trabajo-github-v1-27-28 | V1.27: pruebas de navegador por feature + Feedback Loop completo; V1.28: guía como RAG local (índice + mapa + búsqueda). Plan revisado y subido a GitHub. | — |
+| 2026-12-28 07:42 | 2026-12-28_0742_unificar-boton-cotizacion.md | Botón unificado Crear/Editar Cotización en Pipeline y Cotizaciones + suite Playwright E2E (3/3 passed) | — |
