@@ -182,22 +182,8 @@ function updateHtmlLang() {
 
 /* ----------- hreflang links ----------- */
 function updateHreflang() {
-  // Remove existing
+  // Opción A: el sitio se indexa en español (es-CO) sin variantes ?lang=
   document.querySelectorAll('link[rel="alternate"][hreflang]').forEach(l => l.remove());
-  const base = window.location.origin + window.location.pathname;
-  const map = { 'es-CO': 'es-CO', 'en-US': 'en-US', 'en-EU': 'en-GB' };
-  Object.keys(LOCALES).forEach(loc => {
-    const link = document.createElement('link');
-    link.rel = 'alternate';
-    link.hreflang = map[loc];
-    link.href = loc === 'es-CO' ? base : `${base}?lang=${loc}`;
-    document.head.appendChild(link);
-  });
-  const xDefault = document.createElement('link');
-  xDefault.rel = 'alternate';
-  xDefault.hreflang = 'x-default';
-  xDefault.href = base;
-  document.head.appendChild(xDefault);
 
   // Keep default es-CO URL canonical without ?lang=es-CO
   const params = new URLSearchParams(window.location.search);
