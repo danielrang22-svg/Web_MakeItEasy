@@ -190,9 +190,23 @@ function updateHreflang() {
     const link = document.createElement('link');
     link.rel = 'alternate';
     link.hreflang = map[loc];
-    link.href = `${base}?lang=${loc}`;
+    link.href = loc === 'es-CO' ? base : `${base}?lang=${loc}`;
     document.head.appendChild(link);
   });
+  const xDefault = document.createElement('link');
+  xDefault.rel = 'alternate';
+  xDefault.hreflang = 'x-default';
+  xDefault.href = base;
+  document.head.appendChild(xDefault);
+
+  // Keep default es-CO URL canonical without ?lang=es-CO
+  const params = new URLSearchParams(window.location.search);
+  if (currentLocale === 'es-CO' && params.get('lang') === 'es-CO') {
+    params.delete('lang');
+    const qs = params.toString();
+    const cleanUrl = `${window.location.pathname}${qs ? '?' + qs : ''}${window.location.hash}`;
+    window.history.replaceState({}, '', cleanUrl);
+  }
 }
 
 /* ----------- Switcher UI update ----------- */
