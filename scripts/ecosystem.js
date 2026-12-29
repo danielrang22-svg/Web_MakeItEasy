@@ -138,7 +138,7 @@ const TAB_COPY = {
   'es-CO': {
     'tab-agent': {
       badge: 'Agentes IA — Make it Easy',
-      title: 'Prueba Tu Agente de IA Gratis',
+      title: 'Simulador de agente de IA para WhatsApp, CRM y ERP',
       subtitle: 'Selecciona tu rubro, configura los objetivos y ve en tiempo real cómo un Agente Inteligente interactúa con tus clientes antes de comprarlo.'
     },
     'tab-crm': {

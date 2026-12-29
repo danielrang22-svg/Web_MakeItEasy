@@ -182,17 +182,17 @@ function updateHtmlLang() {
 
 /* ----------- hreflang links ----------- */
 function updateHreflang() {
-  // Remove existing
+  // Opción A: el sitio se indexa en español (es-CO) sin variantes ?lang=
   document.querySelectorAll('link[rel="alternate"][hreflang]').forEach(l => l.remove());
-  const base = window.location.origin + window.location.pathname;
-  const map = { 'es-CO': 'es-CO', 'en-US': 'en-US', 'en-EU': 'en-GB' };
-  Object.keys(LOCALES).forEach(loc => {
-    const link = document.createElement('link');
-    link.rel = 'alternate';
-    link.hreflang = map[loc];
-    link.href = `${base}?lang=${loc}`;
-    document.head.appendChild(link);
-  });
+
+  // Keep default es-CO URL canonical without ?lang=es-CO
+  const params = new URLSearchParams(window.location.search);
+  if (currentLocale === 'es-CO' && params.get('lang') === 'es-CO') {
+    params.delete('lang');
+    const qs = params.toString();
+    const cleanUrl = `${window.location.pathname}${qs ? '?' + qs : ''}${window.location.hash}`;
+    window.history.replaceState({}, '', cleanUrl);
+  }
 }
 
 /* ----------- Switcher UI update ----------- */

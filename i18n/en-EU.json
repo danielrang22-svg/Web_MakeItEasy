@@ -17,9 +17,9 @@
   },
   "hero": {
     "chip": "Operational Transformation · Processes + Tech + AI",
-    "headline1": "Stop losing leads",
-    "headline2": "and stop operating blind.",
-    "sub": "We find your bottlenecks, redesign your processes, and implement the right technology —with or without AI— connecting Atiende (WhatsApp API), CRM, light operational ERP, and team training so you sell more without chaos.",
+    "headline1": "AI agents for WhatsApp,",
+    "headline2": "automation and custom software.",
+    "sub": "Stop losing leads or operating blind. We streamline your processes and connect WhatsApp, CRM, and ERP for growing businesses.",
     "cta_primary": "Book a Leak Diagnosis",
     "cta_secondary": "See Make It Easy Method",
     "stat1_val": "−40%",
@@ -319,7 +319,7 @@
   },
   "agent_tester": {
     "badge": "Live AI Simulator",
-    "title": "Try Your Free AI Agent",
+    "title": "AI agent simulator for WhatsApp, CRM and ERP",
     "subtitle": "Select your business type and see in real-time how a smart AI agent would interact with your customers before buying.",
     "step1_title": "1. Select Your Business Industry",
     "step2_title": "2. Select Agent Objectives (Multi-select allowed)",
