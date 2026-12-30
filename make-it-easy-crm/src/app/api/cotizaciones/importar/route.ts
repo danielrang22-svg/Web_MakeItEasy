@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
         { role: 'user', content: `Extrae la información de esta cotización y conviértela en JSON:\n\n${extractedText}` },
       ],
       temperature: 0.1,
-      max_tokens: 1800,
+      max_tokens: 4000,
       response_format: { type: 'json_object' },
     });
 
@@ -101,9 +101,13 @@ export async function POST(request: NextRequest) {
     let parsedData: Record<string, unknown> = {};
     try {
         let cleanJson = aiResponse.trim();
-        if (cleanJson.startsWith('```json')) cleanJson = cleanJson.replace('```json', '');
-        if (cleanJson.endsWith('```')) cleanJson = cleanJson.substring(0, cleanJson.lastIndexOf('```'));
-        parsedData = JSON.parse(cleanJson.trim());
+        cleanJson = cleanJson.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+        const firstBrace = cleanJson.indexOf('{');
+        const lastBrace = cleanJson.lastIndexOf('}');
+        if (firstBrace !== -1 && lastBrace > firstBrace) {
+          cleanJson = cleanJson.slice(firstBrace, lastBrace + 1);
+        }
+        parsedData = JSON.parse(cleanJson);
     } catch {
         console.error("Failed to parse AI JSON:", aiResponse);
         return NextResponse.json({ error: 'La IA no devolvió un formato válido', raw: aiResponse }, { status: 500 });
