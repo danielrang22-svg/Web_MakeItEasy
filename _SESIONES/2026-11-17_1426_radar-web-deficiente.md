@@ -89,6 +89,26 @@ Antes: `geocodeZone("Mazurén")` elegía una parada de bus con bbox de ~11 m; fa
 - Tests finales: 40/40; tsc, lint y build OK.
 - PR #14 `feat(radar): competencia en la ficha`, run `44403350130` verde: `POST /api/radar/competitors` devuelve top 5 del mismo nicho a 5 km; la ficha muestra oportunidad, web y WhatsApp.
 - Producción tras #14: `/login` 200; `/api/radar/competitors` 401 sin sesión.
+- PR #15 `feat(radar): cotizacion, reanalisis y calidad`, run `44410126532` verde:
+  - cotización desde cualquier ficha con `recommendForBusiness`;
+  - reanálisis de webs en lote en Mis leads;
+  - Mis leads fusiona `radar_businesses` (web/WhatsApp actualizados);
+  - checks de profundidad de contenido y formato de imágenes;
+  - lint global 0 errores y `.gitignore` para backups/`.next-*`.
+- Producción tras #15: `/login` 200; `/api/radar/leads`, `/api/radar/competitors` y `/api/cotizaciones` 401 sin sesión.
+- PR #16 `feat(radar): auditoria SEO ampliada`, run `44418820386` verde:
+  - schema sin JSON-LD → warn + Rich Results;
+  - hreflang self/x-default/códigos/estado;
+  - orden de encabezados, URL, mixed content, imágenes/srcset, anchor text;
+  - E-E-A-T (páginas de confianza, reseñas, legal), NAP/ciudad/GBP;
+  - redirecciones, enlaces roto, soft 404 y estado del sitemap.
+- Auditoría real: 62 checks, 5.7 s, 96/100 en makeiteasycol.com.
+- PR #17 `feat(radar): E-E-A-T y framework SEO`, run `44424128428` verde:
+  - el análisis IA devuelve experiencia, expertise, autoridad y confianza con evidencia;
+  - ficha e imprimible muestran E-E-A-T;
+  - auditoría y reporte agrupan por framework (rastreo, técnico, on-page, contenido, E-E-A-T, local, internacional, conversión).
+- Producción tras #17: `/login` 200; `/api/radar/analyze` y `/api/radar/audit` 401 sin sesión.
+- Tests finales: 52/52; tsc, lint (0 errores) y build OK.
 
 ## Pendientes
 
