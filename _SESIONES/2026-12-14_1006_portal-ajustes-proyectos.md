@@ -37,3 +37,7 @@ Permitir que en cada proyecto del CRM (`make-it-easy-crm`) tanto el **cliente** 
 - `cd make-it-easy-crm && npm test` (75/75)
 - `cd make-it-easy-crm && npx tsc --noEmit --types node`
 - `cd make-it-easy-crm && npm run build`
+
+## Skills usadas (agregado retroactivamente en V1.17)
+- Ninguna registrada en esta sesion: es anterior a la regla de skills. Correccion aplicada sin borrar el historial.
+

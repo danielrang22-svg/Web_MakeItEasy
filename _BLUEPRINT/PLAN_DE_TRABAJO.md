@@ -1,5 +1,5 @@
 # Plan de Trabajo: Web_MakeItEasy
-Actualizado: 2026-12-31 08:08 | SesiÃ³n: replicacion-vps-v1-31
+Actualizado: 2026-12-31 08:31 | SesiÃ³n: sincronizacion-pc-vps-v1-32
 **Generado:** 2026-12-17 | **Inicio estimado:** según estado actual
 **Velocidad asumida:** [N] puntos / semana (ajustable según el equipo)
 
@@ -134,3 +134,4 @@ Sitio público de Make It Easy y CRM interno (leads, cotizaciones, proyectos y R
 | Fecha | SesiÃ³n | Cambio / ajuste | Tareas afectadas |
 |---|---|---|---|
 | 2026-12-31 08:08 | replicacion-vps-v1-31 | V1.31: regla de agentes en VPS (limites reales, paridad, seguridad); NO clonar proyectos en VPS sin autorizacion explicita. Plan revisado y subido a GitHub. | â€” |
+| 2026-12-31 08:31 | sincronizacion-pc-vps-v1-32 | V1.32: regla de agentes en VPS (limites reales, paridad, seguridad); NO clonar proyectos en VPS sin autorizacion explicita. Plan revisado y subido a GitHub. | â€” |
