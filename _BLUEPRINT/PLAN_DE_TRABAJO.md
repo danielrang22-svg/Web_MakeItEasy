@@ -1,5 +1,5 @@
 # Plan de Trabajo: Web_MakeItEasy
-Actualizado: 2026-12-31 07:59 | Sesión: vps-limites-autorizacion-v1-30
+Actualizado: 2026-12-31 08:08 | SesiÃ³n: replicacion-vps-v1-31
 **Generado:** 2026-12-17 | **Inicio estimado:** según estado actual
 **Velocidad asumida:** [N] puntos / semana (ajustable según el equipo)
 
@@ -129,3 +129,8 @@ Sitio público de Make It Easy y CRM interno (leads, cotizaciones, proyectos y R
 | 2026-12-28 07:42 | 2026-12-28_0742_unificar-boton-cotizacion.md | Botón unificado Crear/Editar Cotización en Pipeline y Cotizaciones + suite Playwright E2E (3/3 passed) | — |
 | 2026-12-31 07:21 | mantenimiento-mcps-versiones-v1-29 | V1.29: revision obligatoria de MCPs/skills/versiones (guia 0.24 + GLOBAL 23) y Hostinger MCP global; plan revisado y subido a GitHub. | — |
 | 2026-12-31 07:59 | vps-limites-autorizacion-v1-30 | V1.30: regla de agentes en VPS (limites reales, paridad, seguridad); NO clonar proyectos en VPS sin autorizacion explicita. Plan revisado y subido a GitHub. | — |
+
+## BitÃ¡cora de cambios
+| Fecha | SesiÃ³n | Cambio / ajuste | Tareas afectadas |
+|---|---|---|---|
+| 2026-12-31 08:08 | replicacion-vps-v1-31 | V1.31: regla de agentes en VPS (limites reales, paridad, seguridad); NO clonar proyectos en VPS sin autorizacion explicita. Plan revisado y subido a GitHub. | â€” |
