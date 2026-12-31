@@ -1,13 +1,13 @@
-<!-- GENERADO desde AGENTS.md | Vibe Forge V1.31 | No editar a mano -->
+<!-- GENERADO desde AGENTS.md | Vibe Forge V1.32 | No editar a mano -->
 # Reglas - Web_MakeItEasy
 > Windsurf. Regla global del proyecto.
-> Fuente: `AGENTS.md` en la raíz. Guía maestra V1.31 (OBLIGATORIA): `C:\Users\USUARIO\OneDrive\Documentos\PROYECTOS\Guia Programacion de Proyectos.md`.
+> Fuente: `AGENTS.md` en la raíz. Guía maestra V1.32 (OBLIGATORIA): `C:\Users\USUARIO\OneDrive\Documentos\PROYECTOS\Guia Programacion de Proyectos.md`.
 
 ---
 
 # AGENTS.md — Web_MakeItEasy
-# Make It Easy | Vibe Forge V1.31 | Tool-agnostic (OpenCode / Codex / ZCode / Kilo / Antigravity)
-# GUIA MAESTRA OBLIGATORIA (leer antes de escribir codigo): C:\Users\USUARIO\OneDrive\Documentos\PROYECTOS\Guia Programacion de Proyectos.md (V1.31)
+# Make It Easy | Vibe Forge V1.32 | Tool-agnostic (OpenCode / Codex / ZCode / Kilo / Antigravity)
+# GUIA MAESTRA OBLIGATORIA (leer antes de escribir codigo): C:\Users\USUARIO\OneDrive\Documentos\PROYECTOS\Guia Programacion de Proyectos.md (V1.32)
 # Reglas globales: ~/.agents/reglas/GLOBAL.md
 <!-- GENERADO el 2026-10-26 a partir del stack detectado (package.json / prisma / docs).
      REVISAR: si el stack o el deploy cambian, actualizar este archivo y volver a correr
@@ -126,6 +126,10 @@
 - **No clonar, copiar ni sincronizar proyectos/repos en el VPS sin autorización explícita del usuario.** Si se autoriza: carpeta/rama acordada, registrar en `_SESIONES`, actualizar `PLAN_DE_TRABAJO.md` y pushear a GitHub.
 - Stack de la app desplegada en VPS: runtime/dependencias/artefacto/servicios necesarios sí; preferir build local/CI y desplegar artefacto. Stack del agente: solo la replicación mínima AUTORIZADA (guía §0.25.4 / GLOBAL §24): Node 24 aislado, context-mode, engram con DB propia, reglas, guía/RAG y MCP en OpenCode; sin REA, sin Linear, sin proyectos clonados.
 - Recursos: el VPS comparte CPU/RAM con producción (Vibrand CRM, Atiende, n8n, PostgreSQL); no builds pesados ni procesos concurrentes sin medir/acordar ventana. Seguridad: prohibido pegar secretos/tokens/keys en chat, repo o `_SESIONES`; rotar credenciales filtradas (`oc_sk_...`), no tocar `.env`/DB prod sin autorización.
+
+## MCP Y SINCRONIZACIÓN PC → VPS (OBLIGATORIO — guía §0.26 / GLOBAL §25)
+- MCP activos: `context-mode`, `engram`, `hostinger` (OAuth por usuario). `rea` y `linear` están APAGADOS y OCULTOS; no los configures ni llames hasta orden explícita del Arquitecto.
+- En el VPS solo se sincroniza lo portable (reglas, guía RAG, skills por hash, comandos/plugins de texto). Nunca copiar tokens, `.env`, `opencode.jsonc` completo, `engram.db` en caliente, proyectos sin autorización ni servicios de producción.
 
 ## PROHIBICIONES ABSOLUTAS
 - No hardcodear API keys, URLs ni configuración.

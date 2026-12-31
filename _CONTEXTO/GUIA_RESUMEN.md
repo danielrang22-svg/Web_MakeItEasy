@@ -1,7 +1,7 @@
-<!-- GENERADO desde la guia maestra Vibe Forge V1.31 | No editar a mano | Regenerar: sync-reglas-proyecto.ps1 -->
-# GUÍA RESUMEN — Vibe Forge V1.31
+<!-- GENERADO desde la guia maestra Vibe Forge V1.32 | No editar a mano | Regenerar: sync-reglas-proyecto.ps1 -->
+# GUÍA RESUMEN — Vibe Forge V1.32
 
-> Versión completa y fuente de verdad: `Guia Programacion de Proyectos.md` (V1.31).
+> Versión completa y fuente de verdad: `Guia Programacion de Proyectos.md` (V1.32).
 > Este resumen es para trabajar sin quemar contexto (§0.21). Ante duda o conflicto, manda la guía.
 
 ## Identidad y stack
@@ -35,6 +35,8 @@
 - **Mantenimiento de MCPs/skills/versiones (§0.24):** cada sesión y al menos semanalmente ejecutar `~/.agents/bin/verificar-versiones.ps1`; MCPs obligatorios (`context-mode`, `engram`, `rea`, `hostinger`, `linear` si aplica), CLIs, skills, guía/RAG, backup y GitHub. Hostinger MCP global `https://mcp.hostinger.com` en todas las herramientas (OpenCode, Codex, Claude Code, Cursor, VS Code, Copilot CLI, Antigravity/Gemini plugin); actualizar parches/minor compatibles con backup y verificación; mayores requieren aprobación.
 
 - **Agentes en VPS (§0.25, V1.31):** replicación mínima AUTORIZADA con `~/.agents/bin/vps/replicar-agente-vps.sh` (Node 24 aislado, context-mode 2.2.25, engram 3.9.1 con DB propia, reglas, guía/RAG, MCP en OpenCode). Sin REA, sin Linear, sin proyectos clonados. en el VPS solo existe lo instalado/clonado allí (sin sesiones, repos, MCPs, skills ni AGENTS del PC). NO clonar proyectos en VPS sin autorización explícita del usuario; si se autoriza, registrar ruta/rama en `_SESIONES` y `PLAN_DE_TRABAJO.md`. Stack de la app sí va en VPS según despliegue; stack del agente solo mínimo autorizado. No builds pesados en el VPS de producción compartido; nunca secretos/tokens en chat/repo/`_SESIONES` y rotar credenciales filtradas (`oc_sk_...`).
+
+- **MCP y sincronización (§0.26, V1.32):** activos por defecto `context-mode`, `engram`, `hostinger`; `rea` y `linear` apagados y ocultos (se reactivan solo por orden). Al VPS solo se sincroniza lo portable (sin DB en caliente, tokens ni proyectos).
 
 ## Lectura eficiente (guía §0.21)
 - **N0** reglas globales (auto) · **N1** `AGENTS.md` del proyecto (auto) · **N2** este resumen · **N3** solo las secciones de la tarea · **N4** guía completa solo en onboarding o cambio MAJOR.
